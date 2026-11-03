@@ -41,8 +41,21 @@ import { generateId } from '../utils/id';
     `;
 
     const iconSpan = document.createElement('span');
-    iconSpan.textContent = '📍';
-    iconSpan.style.fontSize = '14px';
+    iconSpan.style.display = 'flex';
+    iconSpan.style.alignItems = 'center';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', '14');
+    svg.setAttribute('height', '14');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', '#a29bfe');
+    svg.setAttribute('stroke-width', '2.5');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'm19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z');
+    svg.appendChild(path);
+    iconSpan.appendChild(svg);
 
     const textSpan = document.createElement('span');
     textSpan.textContent = isPrompt ? `Resume from ${percent}%?` : `Resumed at ${percent}%`;

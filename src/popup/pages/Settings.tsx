@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSettings } from '../../hooks/useSettings';
 import { LearningStore } from '../../storage/learning-store';
 import { generateMarkdownDigest } from '../../utils/resume';
-import { Sun, Download, Upload, Keyboard, ShieldAlert, Settings, Archive, FileText } from 'lucide-react';
+import { Sun, Download, Upload, Keyboard, ShieldAlert, Settings, Archive, FileText, Trash2, Moon } from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
   const { settings, updateSettings } = useSettings();
@@ -192,10 +192,15 @@ export const SettingsPage: React.FC = () => {
 
       {/* Theme Selection */}
       <div className="nm-card" style={sectionStyle}>
-        <h3 style={sectionTitleStyle}>
-          <Sun size={14} color="var(--nm-accent)" /> Theme & Aesthetics
-        </h3>
-        <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <h3 style={sectionTitleStyle}>
+            <Sun size={14} color="var(--nm-accent)" /> Theme & Aesthetics
+          </h3>
+          <span style={{ fontSize: '10px', color: 'var(--nm-text-secondary)', display: 'flex', alignItems: 'center', gap: '3px' }}>
+            <Moon size={10} /> OLED Black
+          </span>
+        </div>
+        <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
           {(['retro', 'light', 'dark', 'system'] as const).map((t) => (
             <button
               key={t}
@@ -203,13 +208,13 @@ export const SettingsPage: React.FC = () => {
               className={`nm-chip ${settings.theme === t ? 'nm-chip-active' : ''}`}
               style={{
                 flex: 1,
-                padding: '8px',
-                fontSize: '12px',
+                padding: '6px 4px',
+                fontSize: '11px',
                 justifyContent: 'center',
                 textTransform: 'capitalize'
               }}
             >
-              {t}
+              {t === 'dark' ? 'Black Dark' : t}
             </button>
           ))}
         </div>
@@ -357,14 +362,14 @@ export const SettingsPage: React.FC = () => {
       {/* Backup & Data */}
       <div className="nm-card" style={sectionStyle}>
         <h3 style={sectionTitleStyle}>Data Export & Import</h3>
-        <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
-          <button onClick={handleExport} className="nm-btn nm-btn-secondary" style={{ flex: 1, padding: '8px' }}>
-            <Download size={13} /> JSON Backup
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginTop: '6px' }}>
+          <button onClick={handleExport} className="nm-btn nm-btn-secondary" style={{ padding: '8px 4px', fontSize: '11px', whiteSpace: 'nowrap' }} title="JSON Backup">
+            <Download size={13} /> JSON
           </button>
-          <button onClick={handleExportMarkdown} className="nm-btn nm-btn-secondary" style={{ flex: 1, padding: '8px' }}>
-            <FileText size={13} /> Markdown Digest
+          <button onClick={handleExportMarkdown} className="nm-btn nm-btn-secondary" style={{ padding: '8px 4px', fontSize: '11px', whiteSpace: 'nowrap' }} title="Markdown Digest">
+            <FileText size={13} /> Digest
           </button>
-          <label className="nm-btn nm-btn-secondary" style={{ flex: 1, cursor: 'pointer', padding: '8px' }}>
+          <label className="nm-btn nm-btn-secondary" style={{ padding: '8px 4px', fontSize: '11px', whiteSpace: 'nowrap', cursor: 'pointer' }} title="Import Backup">
             <Upload size={13} /> Import
             <input type="file" accept=".json" onChange={handleImport} style={{ display: 'none' }} />
           </label>
@@ -374,13 +379,18 @@ export const SettingsPage: React.FC = () => {
           className="nm-btn" 
           style={{ 
             marginTop: '8px', 
-            padding: '8px', 
+            padding: '8px 12px', 
             color: 'var(--nm-danger)', 
             borderColor: 'var(--nm-danger)',
-            fontSize: '12px'
+            fontSize: '12px',
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '6px'
           }}
         >
-          🗑️ Export & Clear All Storage
+          <Trash2 size={13} /> Export & Clear All Storage
         </button>
       </div>
 

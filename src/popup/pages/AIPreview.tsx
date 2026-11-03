@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useLearningItems } from '../../hooks/useLearningItems';
 import { generateMarkdownDigest } from '../../utils/resume';
 import { formatRemainingTime } from '../../utils/time';
-import { Sparkles, Clock, Layers, Copy, Check, Play, BookOpen, Flame } from 'lucide-react';
+import { Sparkles, Clock, Layers, Copy, Check, Play, BookOpen, Flame, Zap } from 'lucide-react';
 
 type SlotKey = 'quick' | 'medium' | 'deep';
 
@@ -14,9 +14,9 @@ interface TimeSlotOption {
 }
 
 const TIME_SLOTS: TimeSlotOption[] = [
-  { key: 'quick', label: '⚡ < 15 min', tag: 'Quick Win', filter: (m) => m <= 15 },
-  { key: 'medium', label: '☕ 15–30 min', tag: 'Standard Focus', filter: (m) => m > 15 && m <= 30 },
-  { key: 'deep', label: '🚀 30+ min', tag: 'Deep Dive', filter: (m) => m >= 30 }
+  { key: 'quick', label: '< 15 min', tag: 'Quick Win', filter: (m) => m <= 15 },
+  { key: 'medium', label: '15–30 min', tag: 'Standard Focus', filter: (m) => m > 15 && m <= 30 },
+  { key: 'deep', label: '30+ min', tag: 'Deep Dive', filter: (m) => m >= 30 }
 ];
 
 export const AIPreview: React.FC = () => {
@@ -161,11 +161,11 @@ export const AIPreview: React.FC = () => {
         <button
           onClick={handleCopyDigest}
           className="nm-btn nm-btn-primary"
-          style={{ fontSize: '11px', padding: '6px 12px', gap: '6px' }}
+          style={{ fontSize: '11px', padding: '5px 10px', gap: '5px', flexShrink: 0 }}
           title="Export Markdown table for Notion or Obsidian"
         >
-          {copied ? <Check size={13} color="var(--nm-success)" /> : <Copy size={13} />}
-          {copied ? 'Copied!' : 'Export Digest'}
+          {copied ? <Check size={12} color="var(--nm-success)" /> : <Copy size={12} />}
+          {copied ? 'Copied' : 'Export'}
         </button>
       </div>
 
@@ -189,13 +189,17 @@ export const AIPreview: React.FC = () => {
                 className={`nm-chip ${isSelected ? 'nm-chip-active' : ''}`}
                 style={{
                   flex: 1,
-                  padding: '6px 8px',
+                  padding: '6px 6px',
                   fontSize: '11px',
                   fontWeight: 600,
-                  justifyContent: 'center'
+                  justifyContent: 'center',
+                  gap: '4px'
                 }}
               >
-                {slot.label}
+                {slot.key === 'quick' && <Zap size={11} />}
+                {slot.key === 'medium' && <Clock size={11} />}
+                {slot.key === 'deep' && <Flame size={11} />}
+                <span>{slot.label}</span>
               </button>
             );
           })}

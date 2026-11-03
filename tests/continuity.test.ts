@@ -101,7 +101,7 @@ describe('Learning Continuity Engine', () => {
 
   it('generates markdown digest table formatted for Notion and Obsidian', () => {
     const digest = generateMarkdownDigest([baseItem]);
-    expect(digest).toContain('# 📚 ContinueLater — Learning Continuity Digest');
+    expect(digest).toContain('# ContinueLater — Learning Continuity Digest');
     expect(digest).toContain('| YOUTUBE | Transformer Models Explained | 45% | 12 min |');
     expect(digest).toContain('https://www.youtube.com/watch?v=aircAruvnKk&t=345s');
   });

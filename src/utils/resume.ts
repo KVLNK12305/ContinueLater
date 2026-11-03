@@ -66,7 +66,7 @@ export function generateMarkdownDigest(items: LearningObject[]): string {
     day: 'numeric'
   });
 
-  let md = `# 📚 ContinueLater — Learning Continuity Digest\n`;
+  let md = `# ContinueLater — Learning Continuity Digest\n`;
   md += `*Generated on ${dateStr} · ${unfinished.length} unfinished sessions*\n\n`;
 
   if (unfinished.length === 0) {

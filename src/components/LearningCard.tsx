@@ -30,19 +30,19 @@ export const LearningCard: React.FC<LearningCardProps> = ({
     <>
       <div 
         className="animate-fade-in nm-card nm-card-interactive" 
-        style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+        style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
       >
         <div 
           onClick={() => onResume(item)}
-          style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', cursor: 'pointer' }}
+          style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', cursor: 'pointer' }}
           title="Click to resume session"
         >
           {/* Thumbnail / Source Icon Frame */}
           <div
             style={{
               position: 'relative',
-              width: '64px',
-              height: '48px',
+              width: '60px',
+              height: '46px',
               borderRadius: 'var(--nm-radius-sm)',
               overflow: 'hidden',
               backgroundColor: 'var(--nm-bg)',
@@ -74,8 +74,8 @@ export const LearningCard: React.FC<LearningCardProps> = ({
                 left: 2,
                 fontSize: '8px',
                 fontWeight: 800,
-                padding: '2px 4px',
-                borderRadius: '4px',
+                padding: '1px 4px',
+                borderRadius: '3px',
                 background: 'var(--nm-accent-soft)',
                 color: '#ffffff',
                 textTransform: 'uppercase'
@@ -113,7 +113,7 @@ export const LearningCard: React.FC<LearningCardProps> = ({
               {item.subtitle || item.url}
             </p>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
               <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--nm-accent)' }}>
                 {remainingStr}
               </span>
@@ -131,44 +131,47 @@ export const LearningCard: React.FC<LearningCardProps> = ({
           </div>
         </div>
 
-        {/* Action Row */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '4px', borderTop: '1px solid rgba(255,255,255,0.03)' }}>
-          <div style={{ display: 'flex', gap: '8px' }}>
+        {/* Action Row - Guaranteed No Overflow */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '6px', borderTop: '1px solid rgba(255,255,255,0.05)', gap: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
             <CalendarButton item={item} />
             <EmailButton item={item} />
             <button
               onClick={() => setShowScheduleModal(true)}
-              title="Schedule Reminder"
-              className="nm-btn nm-btn-secondary"
-              style={{ fontSize: '11px', padding: '4px 10px' }}
+              title="Schedule reminder"
+              aria-label="Schedule reminder"
+              className="nm-btn-icon nm-btn-icon-sm"
             >
-              <Clock size={12} /> Remind
+              <Clock size={13} />
             </button>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
             <button
               onClick={() => onComplete(item)}
               title="Mark as completed"
-              className="nm-btn-icon"
+              aria-label="Mark as completed"
+              className="nm-btn-icon nm-btn-icon-sm"
               style={{ color: 'var(--nm-success)' }}
             >
-              <CheckCircle size={15} />
+              <CheckCircle size={14} />
             </button>
             <button
               onClick={() => onDelete(item.id)}
               title="Delete item"
-              className="nm-btn-icon"
+              aria-label="Delete item"
+              className="nm-btn-icon nm-btn-icon-sm"
               style={{ color: 'var(--nm-danger)' }}
             >
-              <Trash2 size={15} />
+              <Trash2 size={14} />
             </button>
             <button
               onClick={() => onResume(item)}
               className="nm-btn nm-btn-primary"
-              style={{ fontSize: '11px', padding: '6px 12px' }}
+              style={{ fontSize: '11px', padding: '5px 12px', height: '28px', gap: '4px', flexShrink: 0 }}
+              title="Resume session"
             >
-              <Play size={10} fill="currentColor" style={{ marginRight: '2px' }} /> Resume
+              <Play size={10} fill="currentColor" /> Resume
             </button>
           </div>
         </div>
