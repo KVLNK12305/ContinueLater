@@ -46,17 +46,17 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --nm-bg: #413333;
-    --nm-bg-elevated: #4D3D3D;
-    --nm-shadow-light: #524040;
-    --nm-shadow-dark: #2B2121;
-    --nm-text-primary: #F5EBDD;
-    --nm-text-secondary: #C8BCB0;
-    --nm-accent: #F2765E;
-    --nm-accent-soft: #315B8C;
-    --nm-success: #55EFC4;
-    --nm-warning: #F2765E;
-    --nm-danger: #FF7675;
+    --nm-bg: #000000;
+    --nm-bg-elevated: #111114;
+    --nm-shadow-light: #1A1A20;
+    --nm-shadow-dark: #000000;
+    --nm-text-primary: #F5F5F7;
+    --nm-text-secondary: #9BA1A6;
+    --nm-accent: #3B82F6;
+    --nm-accent-soft: #6366F1;
+    --nm-success: #10B981;
+    --nm-warning: #F59E0B;
+    --nm-danger: #EF4444;
   }
 }
 
@@ -78,36 +78,35 @@
 }
 
 :root[data-theme="dark"] {
-  --nm-bg: #413333;
-  --nm-bg-elevated: #4D3D3D;
-  --nm-shadow-light: #524040;
-  --nm-shadow-dark: #2B2121;
-  --nm-text-primary: #F5EBDD;
-  --nm-text-secondary: #C8BCB0;
-  --nm-accent: #F2765E;
-  --nm-accent-soft: #315B8C;
-  --nm-success: #55EFC4;
-  --nm-warning: #F2765E;
-  --nm-danger: #FF7675;
+  --nm-bg: #000000;
+  --nm-bg-elevated: #111114;
+  --nm-shadow-light: #1A1A20;
+  --nm-shadow-dark: #000000;
+  --nm-text-primary: #F5F5F7;
+  --nm-text-secondary: #9BA1A6;
+  --nm-accent: #3B82F6;
+  --nm-accent-soft: #6366F1;
+  --nm-success: #10B981;
+  --nm-warning: #F59E0B;
+  --nm-danger: #EF4444;
   --nm-radius-sm: 12px;
   --nm-radius-md: 18px;
   --nm-radius-lg: 24px;
 }
 
-
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
-    --nm-bg: #413333;
-    --nm-bg-elevated: #4D3D3D;
-    --nm-shadow-light: #524040;
-    --nm-shadow-dark: #2B2121;
-    --nm-text-primary: #F5EBDD;
-    --nm-text-secondary: #C8BCB0;
-    --nm-accent: #F2765E;
-    --nm-accent-soft: #315B8C;
-    --nm-success: #55EFC4;
-    --nm-warning: #F2765E;
-    --nm-danger: #FF7675;
+    --nm-bg: #000000;
+    --nm-bg-elevated: #111114;
+    --nm-shadow-light: #1A1A20;
+    --nm-shadow-dark: #000000;
+    --nm-text-primary: #F5F5F7;
+    --nm-text-secondary: #9BA1A6;
+    --nm-accent: #3B82F6;
+    --nm-accent-soft: #6366F1;
+    --nm-success: #10B981;
+    --nm-warning: #F59E0B;
+    --nm-danger: #EF4444;
   }
 }
 

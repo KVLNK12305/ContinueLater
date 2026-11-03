@@ -66,9 +66,10 @@ input, select {
               -6px -6px 12px var(--nm-shadow-light);
   border-radius: var(--nm-radius-md);
   padding: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   position: relative;
   transition: all 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+  box-sizing: border-box;
 }
 
 .nm-card-interactive {
@@ -92,10 +93,13 @@ input, select {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  gap: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  padding: 8px 16px;
+  padding: 6px 14px;
+  box-sizing: border-box;
+  max-width: 100%;
+  white-space: nowrap;
 }
 
 .nm-btn:hover {
@@ -118,10 +122,13 @@ input, select {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  gap: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   transition: all 0.2s ease;
-  padding: 8px 16px;
+  padding: 6px 14px;
+  box-sizing: border-box;
+  max-width: 100%;
+  white-space: nowrap;
 }
 
 .nm-btn-primary:hover {
@@ -146,8 +153,11 @@ input, select {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   transition: all 0.2s ease;
+  box-sizing: border-box;
+  max-width: 100%;
+  white-space: nowrap;
 }
 
 .nm-btn-secondary:hover {
@@ -162,18 +172,20 @@ input, select {
 }
 
 .nm-btn-icon {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--nm-bg);
-  box-shadow: 4px 4px 8px var(--nm-shadow-dark),
-              -4px -4px 8px var(--nm-shadow-light);
+  box-shadow: 3px 3px 6px var(--nm-shadow-dark),
+              -3px -3px 6px var(--nm-shadow-light);
   color: var(--nm-text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   transition: all 0.2s ease;
+  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .nm-btn-icon:hover {
@@ -185,6 +197,19 @@ input, select {
 .nm-btn-icon:active {
   box-shadow: inset 3px 3px 6px var(--nm-shadow-dark),
               inset -3px -3px 6px var(--nm-shadow-light);
+}
+
+.nm-btn-icon-sm {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* Inputs & Dropdowns */
