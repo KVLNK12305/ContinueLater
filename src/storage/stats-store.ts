@@ -1,5 +1,6 @@
 import { UserStats, INITIAL_STATS } from '../types/stats';
-import { ALL_BADGES } from '../utils/badges.ts';
+import { ALL_BADGES } from '../utils/badges';
+import { getLevelFromXp, calculateRating } from '../utils/levels';
 
 const STATS_KEY = 'continue_later_stats';
 
@@ -8,12 +9,18 @@ export class StatsStore {
     if (typeof chrome !== 'undefined' && chrome.storage?.local) {
       return new Promise((resolve) => {
         chrome.storage.local.get([STATS_KEY], (res) => {
-          resolve(res[STATS_KEY] ? { ...INITIAL_STATS, ...res[STATS_KEY] } : INITIAL_STATS);
+          const loaded = res[STATS_KEY] ? { ...INITIAL_STATS, ...res[STATS_KEY] } : INITIAL_STATS;
+          loaded.level = getLevelFromXp(loaded.xp);
+          loaded.rating = loaded.rating || calculateRating(loaded);
+          resolve(loaded);
         });
       });
     }
     const raw = localStorage.getItem(STATS_KEY);
-    return raw ? { ...INITIAL_STATS, ...JSON.parse(raw) } : INITIAL_STATS;
+    const loaded = raw ? { ...INITIAL_STATS, ...JSON.parse(raw) } : INITIAL_STATS;
+    loaded.level = getLevelFromXp(loaded.xp);
+    loaded.rating = loaded.rating || calculateRating(loaded);
+    return loaded;
   }
 
   static async save(stats: UserStats): Promise<UserStats> {
@@ -53,14 +60,16 @@ export class StatsStore {
     if (action === 'abandon') stats.sessionsAbandoned += 1;
     if (action === 'recover') {
       stats.sessionsRecovered += 1;
-      stats.xp += 75; // Extra XP for recovering unfinished learning!
+      // Perk: 1.5x XP Boost on recovered sessions
+      stats.xp += 75;
     }
 
     stats.totalLearningMinutes += minutesSpent;
     stats.xp += Math.round(minutesSpent * 2);
 
-    // Calculate level (100 XP per level)
-    stats.level = Math.floor(stats.xp / 200) + 1;
+    // Standard level & rating progression
+    stats.level = getLevelFromXp(stats.xp);
+    stats.rating = calculateRating(stats);
 
     // Topics frequency
     if (topic) {
@@ -77,13 +86,17 @@ export class StatsStore {
     const newBadges: string[] = [];
     for (const badge of ALL_BADGES) {
       if (!stats.unlockedBadges.includes(badge.id)) {
-        if (
-          (badge.category === 'articles' && stats.sessionsFinished >= badge.targetCount) ||
-          (badge.category === 'podcasts' && stats.sessionsFinished >= badge.targetCount) ||
-          (badge.category === 'github' && stats.sessionsFinished >= badge.targetCount) ||
-          (badge.category === 'streak' && stats.currentStreak >= badge.targetCount) ||
-          (badge.category === 'recovery' && stats.sessionsRecovered >= badge.targetCount)
-        ) {
+        let unlocked = false;
+        if (badge.category === 'started' && stats.sessionsStarted >= badge.targetCount) unlocked = true;
+        if (badge.category === 'articles' && stats.sessionsFinished >= badge.targetCount) unlocked = true;
+        if (badge.category === 'podcasts' && stats.sessionsFinished >= badge.targetCount) unlocked = true;
+        if (badge.category === 'github' && stats.sessionsFinished >= badge.targetCount) unlocked = true;
+        if (badge.category === 'streak' && stats.currentStreak >= badge.targetCount) unlocked = true;
+        if (badge.category === 'recovery' && stats.sessionsRecovered >= badge.targetCount) unlocked = true;
+        if (badge.category === 'hours' && stats.totalLearningMinutes >= badge.targetCount) unlocked = true;
+        if (badge.category === 'polymath' && stats.sessionsFinished >= 3 && stats.topTopics.length >= 2) unlocked = true;
+
+        if (unlocked) {
           stats.unlockedBadges.push(badge.id);
           newBadges.push(badge.name);
         }

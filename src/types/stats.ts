@@ -4,8 +4,10 @@ export interface Badge {
   description: string;
   icon: string;
   unlockedAt: number | null;
-  category: 'articles' | 'podcasts' | 'github' | 'streak' | 'recovery';
+  category: 'articles' | 'podcasts' | 'github' | 'streak' | 'recovery' | 'hours' | 'polymath' | 'started';
   targetCount: number;
+  rarity?: 'common' | 'rare' | 'epic' | 'legendary';
+  perkUnlocked?: string;
 }
 
 export interface UserStats {
@@ -19,6 +21,7 @@ export interface UserStats {
   lastActiveDate: string; // YYYY-MM-DD
   xp: number;
   level: number;
+  rating?: number; // Learning Continuity Rating (Elo-style 1000+)
   topTopics: { topic: string; count: number }[];
   unlockedBadges: string[]; // Badge IDs
 }
@@ -34,6 +37,7 @@ export const INITIAL_STATS: UserStats = {
   lastActiveDate: '',
   xp: 0,
   level: 1,
+  rating: 1000,
   topTopics: [],
   unlockedBadges: []
 };

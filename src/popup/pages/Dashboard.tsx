@@ -79,7 +79,7 @@ export const Dashboard: React.FC = () => {
             Never lose your learning flow.
           </p>
         </div>
-        <StreakDisplay streak={stats.currentStreak} xp={stats.xp} level={stats.level} />
+        <StreakDisplay streak={stats.currentStreak} xp={stats.xp} level={stats.level} rating={stats.rating} />
       </div>
 
       {/* Search Bar & Quick Capture Button */}
