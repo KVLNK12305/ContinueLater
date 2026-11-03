@@ -3,7 +3,7 @@
   "name": "ContinueLater — Learning Continuity",
   "short_name": "ContinueLater",
   "description": "Never lose your learning flow. Detects unfinished learning sessions across YouTube, Articles, GitHub, PDFs and brings them back intelligently.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "permissions": [
     "tabs",
     "storage",

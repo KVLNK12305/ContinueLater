@@ -5,32 +5,44 @@ import manifest from './src/manifest.json';
 import path from 'path';
 import fs from 'fs';
 
-function firefoxCompat(): Plugin {
+function browserCompat(): Plugin {
   return {
-    name: 'firefox-compat',
+    name: 'browser-compat',
     apply: 'build',
     closeBundle() {
+      const target = (process.env.BROWSER || 'firefox').toLowerCase();
       const distManifestPath = path.resolve(__dirname, 'dist/manifest.json');
       if (fs.existsSync(distManifestPath)) {
         try {
           const raw = fs.readFileSync(distManifestPath, 'utf-8');
           const distManifest = JSON.parse(raw);
 
-          // Firefox MV3 requires background.scripts alongside or instead of service_worker
           if (distManifest.background) {
             const sw = distManifest.background.service_worker || 'service-worker-loader.js';
-            distManifest.background.scripts = [sw];
+
+            if (target === 'firefox') {
+              // Firefox MV3 uses background.scripts, not service_worker
+              distManifest.background.scripts = [sw];
+              delete distManifest.background.service_worker;
+            } else {
+              // Chrome MV3 uses service_worker, not scripts
+              distManifest.background.service_worker = sw;
+              delete distManifest.background.scripts;
+            }
           }
 
           // Ensure browser_specific_settings is retained for Firefox
-          if ((manifest as any).browser_specific_settings) {
+          if (target === 'firefox' && (manifest as any).browser_specific_settings) {
             distManifest.browser_specific_settings = (manifest as any).browser_specific_settings;
+          } else if (target === 'chrome') {
+            // Chrome doesn't recognize browser_specific_settings
+            delete distManifest.browser_specific_settings;
           }
 
           fs.writeFileSync(distManifestPath, JSON.stringify(distManifest, null, 2), 'utf-8');
-          console.log('[firefox-compat] Injected background.scripts and browser_specific_settings for Firefox compatibility.');
+          console.log(`[browser-compat] Manifest adjusted for ${target}.`);
         } catch (err) {
-          console.error('[firefox-compat] Failed to update manifest:', err);
+          console.error('[browser-compat] Failed to update manifest:', err);
         }
       }
     }
@@ -41,7 +53,7 @@ export default defineConfig({
   plugins: [
     react(),
     crx({ manifest: manifest as any }),
-    firefoxCompat()
+    browserCompat()
   ],
   resolve: {
     alias: {

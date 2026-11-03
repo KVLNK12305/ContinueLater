@@ -1,17 +1,19 @@
 {
   "name": "continue-later",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A cross-browser extension to keep track of unfinished learning rabbit holes across YouTube, Articles, GitHub, and PDFs.",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "BROWSER=firefox tsc && BROWSER=firefox vite build",
+    "build:chrome": "BROWSER=chrome tsc && BROWSER=chrome vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint:addon": "npx addons-linter dist/",
-    "package": "npm run build && cd dist && zip -r ../continue-later-extension.zip ."
+    "package": "npm run build && cd dist && zip -r ../continue-later-extension.zip .",
+    "package:chrome": "npm run build:chrome && cd dist && zip -r ../continue-later-extension.zip ."
   },
   "dependencies": {
     "lucide-react": "^0.344.0",
