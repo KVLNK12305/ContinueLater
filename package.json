@@ -7,13 +7,15 @@
   "scripts": {
     "dev": "vite",
     "build": "BROWSER=firefox tsc && BROWSER=firefox vite build",
+    "build:firefox": "BROWSER=firefox tsc && BROWSER=firefox vite build",
     "build:chrome": "BROWSER=chrome tsc && BROWSER=chrome vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint:addon": "npx addons-linter dist/",
-    "package": "npm run build && cd dist && zip -r ../continue-later-extension.zip .",
-    "package:chrome": "npm run build:chrome && cd dist && zip -r ../continue-later-extension.zip ."
+    "package:chrome": "npm run build:chrome && cd dist && zip -r ../continue-later-chrome.zip .",
+    "package:firefox": "npm run build:firefox && cd dist && zip -r ../continue-later-firefox.zip . && cp ../continue-later-firefox.zip ../continue-later-extension.zip",
+    "package": "npm run package:chrome && npm run package:firefox"
   },
   "dependencies": {
     "lucide-react": "^0.344.0",

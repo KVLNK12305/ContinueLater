@@ -4,7 +4,7 @@ node_modules
 
 # Build output
 dist
-continue-later-extension.zip
+*.zip
 
 # Logs
 npm-debug.log*
