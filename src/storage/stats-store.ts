@@ -16,11 +16,17 @@ export class StatsStore {
         });
       });
     }
-    const raw = localStorage.getItem(STATS_KEY);
-    const loaded = raw ? { ...INITIAL_STATS, ...JSON.parse(raw) } : INITIAL_STATS;
-    loaded.level = getLevelFromXp(loaded.xp);
-    loaded.rating = loaded.rating || calculateRating(loaded);
-    return loaded;
+    try {
+      const raw = typeof localStorage !== 'undefined' && typeof localStorage?.getItem === 'function'
+        ? localStorage.getItem(STATS_KEY)
+        : null;
+      const loaded = raw ? { ...INITIAL_STATS, ...JSON.parse(raw) } : { ...INITIAL_STATS };
+      loaded.level = getLevelFromXp(loaded.xp);
+      loaded.rating = loaded.rating || calculateRating(loaded);
+      return loaded;
+    } catch {
+      return { ...INITIAL_STATS };
+    }
   }
 
   static async save(stats: UserStats): Promise<UserStats> {
@@ -28,8 +34,12 @@ export class StatsStore {
       await new Promise<void>((resolve) => {
         chrome.storage.local.set({ [STATS_KEY]: stats }, () => resolve());
       });
-    } else {
-      localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    } else if (typeof localStorage !== 'undefined' && typeof localStorage?.setItem === 'function') {
+      try {
+        localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
     }
     return stats;
   }
@@ -37,13 +47,21 @@ export class StatsStore {
   static async recordActivity(action: 'start' | 'finish' | 'abandon' | 'recover', minutesSpent = 0, topic = ''): Promise<UserStats> {
     const stats = await this.get();
     const today = new Date().toISOString().split('T')[0];
+    const currentLevel = getLevelFromXp(stats.xp);
+    const currentRating = stats.rating || calculateRating(stats);
 
-    // Streak logic
+    // Streak logic (with Streak Shield perk at Lvl 7+ or 1800+ rating)
     if (stats.lastActiveDate !== today) {
       const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+      const twoDaysAgo = new Date(Date.now() - 2 * 86400000).toISOString().split('T')[0];
+      const hasStreakShield = currentLevel >= 7 || currentRating >= 1800;
+
       if (stats.lastActiveDate === yesterday) {
         stats.currentStreak += 1;
-      } else if (stats.lastActiveDate !== today) {
+      } else if (stats.lastActiveDate === twoDaysAgo && hasStreakShield && stats.currentStreak > 0) {
+        // Streak Shield preserves streak across a single missed calendar day
+        stats.currentStreak = Math.max(1, stats.currentStreak);
+      } else {
         stats.currentStreak = 1;
       }
       stats.lastActiveDate = today;
@@ -60,8 +78,9 @@ export class StatsStore {
     if (action === 'abandon') stats.sessionsAbandoned += 1;
     if (action === 'recover') {
       stats.sessionsRecovered += 1;
-      // Perk: 1.5x XP Boost on recovered sessions
-      stats.xp += 75;
+      // Flow Surge perk (Lvl 3+ or 1200+ rating): 1.5x XP boost (75 vs 50 base)
+      const hasFlowSurge = currentLevel >= 3 || currentRating >= 1200;
+      stats.xp += hasFlowSurge ? 75 : 50;
     }
 
     stats.totalLearningMinutes += minutesSpent;

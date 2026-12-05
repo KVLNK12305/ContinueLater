@@ -19,14 +19,14 @@ export const ALL_PERKS: Perk[] = [
     icon: 'Moon',
     tierRequired: 'Initiate',
     minLevel: 1,
-    minRating: 1050,
-    effect: 'Full #000000 OLED pure black palette with high contrast',
+    minRating: 1000,
+    effect: 'Full #000000 OLED pure black palette available from day one',
     category: 'aesthetic'
   },
   {
     id: 'perk_flow_surge',
     name: 'Flow Surge (1.5x XP Boost)',
-    description: 'Earn +50% bonus XP whenever recovering an unfinished session older than 24 hours.',
+    description: 'Earn +50% bonus XP (75 XP instead of 50 XP) whenever recovering an unfinished session.',
     icon: 'Zap',
     tierRequired: 'Bronze',
     minLevel: 3,
