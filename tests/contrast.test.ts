@@ -84,8 +84,8 @@ describe('Aesthetics Contrast Validation (WCAG AA)', () => {
 
     expect(bgMatch).not.toBeNull();
     expect(textMatch).not.toBeNull();
-    expect(bgMatch![1].toUpperCase()).toBe('#F5EBDD');
-    expect(textMatch![1].toUpperCase()).toBe('#413333');
+    expect(bgMatch![1].toUpperCase()).toBe('#F5F5F5');
+    expect(textMatch![1].toUpperCase()).toBe('#32424A');
 
     const bgLum = hexToLuminance(bgMatch![1]);
     const textLum = hexToLuminance(textMatch![1]);

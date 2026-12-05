@@ -121,4 +121,39 @@ describe('Learning Continuity Engine', () => {
     expect(saved?.status).toBe('unfinished');
     expect(saved?.scheduledTime).toBeUndefined();
   });
+
+  it('produces unique safeUrlId values across long same-host URLs and serializes concurrent saves', async () => {
+    const { LearningStore } = await import('../src/storage/learning-store');
+    await LearningStore.clearAll();
+
+    const yt1 = 'https://www.youtube.com/watch?v=aircAruvnKk';
+    const yt2 = 'https://www.youtube.com/watch?v=kCc8FmEb1nY';
+    const ja1 = 'https://ja.wikipedia.org/wiki/人工知能';
+    const ja2 = 'https://ja.wikipedia.org/wiki/機械学習';
+
+    expect(safeUrlId(yt1)).not.toBe(safeUrlId(yt2));
+    expect(safeUrlId(ja1)).not.toBe(safeUrlId(ja2));
+    expect(safeUrlId('https://medium.com/@author/post/')).toBe(safeUrlId('https://medium.com/@author/post'));
+
+    await Promise.all([
+      LearningStore.save({ ...baseItem, id: safeUrlId(yt1), url: yt1, title: 'Video 1' }),
+      LearningStore.save({ ...baseItem, id: safeUrlId(yt2), url: yt2, title: 'Video 2' })
+    ]);
+
+    const all = await LearningStore.getAll();
+    expect(all.length).toBe(2);
+  });
+
+  it('includes active resumed items in markdown digest and does not report 100% scroll on non-scrollable views', async () => {
+    const activeItem = { ...baseItem, status: 'active' as const };
+    const digest = generateMarkdownDigest([activeItem]);
+    expect(digest).toContain('Transformer Models Explained');
+
+    const { PageObserver } = await import('../src/content/observer');
+    const obs = new PageObserver();
+    obs.start();
+    // In jsdom, scrollHeight <= innerHeight; must report 0% instead of falsely marking 100% completed
+    expect(obs.getState().scrollPercent).toBe(0);
+    obs.stop();
+  });
 });

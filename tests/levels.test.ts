@@ -90,5 +90,45 @@ describe('Standardized Levels & Ratings Engine', () => {
     expect(isPerkUnlocked(masterPerk, 1, 1000)).toBe(false);
     expect(isPerkUnlocked(masterPerk, 15, 2500)).toBe(true);
   });
+
+  it('enforces Flow Surge XP multiplier and Streak Shield perk gating in StatsStore', async () => {
+    const mem: Record<string, string> = {};
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: {
+        getItem: (k: string) => mem[k] || null,
+        setItem: (k: string, v: string) => { mem[k] = v; },
+        removeItem: (k: string) => { delete mem[k]; },
+        clear: () => { Object.keys(mem).forEach((k) => delete mem[k]); }
+      },
+      configurable: true
+    });
+
+    const { StatsStore } = await import('../src/storage/stats-store');
+    const { INITIAL_STATS } = await import('../src/types/stats');
+
+    // Level 1 recovery earns base 50 XP
+    await StatsStore.save({ ...INITIAL_STATS, xp: 0, level: 1, rating: 1000 });
+    const lvl1Stats = await StatsStore.recordActivity('recover', 0, 'Video');
+    expect(lvl1Stats.xp).toBe(50);
+
+    // Level 3+ (500+ XP) recovery activates Flow Surge (+75 XP)
+    await StatsStore.save({ ...INITIAL_STATS, xp: 500, level: 3, rating: 1200 });
+    const lvl3Stats = await StatsStore.recordActivity('recover', 0, 'Video');
+    expect(lvl3Stats.xp).toBe(575);
+
+    // Level 7+ preserves streak across a 1-calendar-day miss (two days ago)
+    const twoDaysAgo = new Date(Date.now() - 2 * 86400000).toISOString().split('T')[0];
+    await StatsStore.save({
+      ...INITIAL_STATS,
+      xp: 3000,
+      level: 8,
+      rating: 1850,
+      currentStreak: 5,
+      longestStreak: 5,
+      lastActiveDate: twoDaysAgo
+    });
+    const shielded = await StatsStore.recordActivity('finish', 10, 'GitHub');
+    expect(shielded.currentStreak).toBe(5);
+  });
 });
 
