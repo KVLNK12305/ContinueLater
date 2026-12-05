@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutDashboard, Clock, BarChart3, Settings, Sparkles } from 'lucide-react';
+import { LayoutDashboard, Clock, BarChart3, Settings, Compass } from 'lucide-react';
 
 export type TabView = 'home' | 'timeline' | 'insights' | 'settings' | 'ai';
 
@@ -13,8 +13,8 @@ export const TabNav: React.FC<TabNavProps> = ({ activeTab, onTabChange }) => {
     { key: 'home', label: 'Home', icon: <LayoutDashboard size={18} /> },
     { key: 'timeline', label: 'Timeline', icon: <Clock size={18} /> },
     { key: 'insights', label: 'Insights', icon: <BarChart3 size={18} /> },
-    { key: 'settings', label: 'Settings', icon: <Settings size={18} /> },
-    { key: 'ai', label: 'AI', icon: <Sparkles size={18} /> }
+    { key: 'ai', label: 'Planner', icon: <Compass size={18} /> },
+    { key: 'settings', label: 'Settings', icon: <Settings size={18} /> }
   ];
 
   return (

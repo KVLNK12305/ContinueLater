@@ -77,7 +77,7 @@ export const LearningCard: React.FC<LearningCardProps> = ({
                 padding: '1px 4px',
                 borderRadius: '3px',
                 background: 'var(--nm-accent-soft)',
-                color: '#ffffff',
+                color: 'var(--nm-on-accent-soft, #ffffff)',
                 textTransform: 'uppercase'
               }}
             >
@@ -117,6 +117,11 @@ export const LearningCard: React.FC<LearningCardProps> = ({
               <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--nm-accent)' }}>
                 {remainingStr}
               </span>
+              {item.status === 'active' && (
+                <span style={{ fontSize: '9px', color: 'var(--nm-success)', display: 'inline-flex', alignItems: 'center', gap: '2px', fontWeight: 700 }}>
+                  In progress
+                </span>
+              )}
               {item.scheduledTime && (
                 <span style={{ fontSize: '9px', color: 'var(--nm-warning)', display: 'inline-flex', alignItems: 'center', gap: '2px', fontWeight: 600 }}>
                   <Clock size={10} /> Reminder set

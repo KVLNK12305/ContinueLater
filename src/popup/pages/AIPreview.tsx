@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useLearningItems } from '../../hooks/useLearningItems';
 import { generateMarkdownDigest } from '../../utils/resume';
 import { formatRemainingTime } from '../../utils/time';
-import { Sparkles, Clock, Layers, Copy, Check, Play, BookOpen, Flame, Zap } from 'lucide-react';
+import { Compass, Clock, Layers, Copy, Check, Play, BookOpen, Flame, Zap } from 'lucide-react';
 
 type SlotKey = 'quick' | 'medium' | 'deep';
 
@@ -25,7 +25,7 @@ export const AIPreview: React.FC = () => {
   const [copied, setCopied] = useState(false);
 
   const unfinishedItems = useMemo(() => {
-    return items.filter((i) => i.status === 'unfinished' || i.status === 'snoozed');
+    return items.filter((i) => i.status === 'unfinished' || i.status === 'snoozed' || i.status === 'active');
   }, [items]);
 
   // Recommendation logic based on user's available time slot
@@ -49,10 +49,10 @@ export const AIPreview: React.FC = () => {
     const matched = unfinishedItems.filter((i) => slot.filter(i.estimatedRemainingMinutes || 5));
     if (matched.length > 0) {
       if (selectedSlotKey === 'deep') {
-        // For deep dive, pick longest or highest progress
         matched.sort((a, b) => b.estimatedRemainingMinutes - a.estimatedRemainingMinutes);
       } else {
-        matched.sort((a, b) => b.estimatedRemainingMinutes - a.estimatedRemainingMinutes);
+        // Prefer sessions closest to finishing in shorter focus windows
+        matched.sort((a, b) => b.completionPercent - a.completionPercent);
       }
       return {
         item: matched[0],
@@ -116,11 +116,11 @@ export const AIPreview: React.FC = () => {
       {/* Header */}
       <div style={{ padding: '0 4px' }}>
         <h2 style={{ fontSize: '18px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--nm-text-primary)' }}>
-          <Sparkles size={18} color="var(--nm-accent)" />
-          Smart Flow Intelligence
+          <Compass size={18} color="var(--nm-accent)" />
+          Focus Planner
         </h2>
         <p style={{ fontSize: '11px', color: 'var(--nm-text-secondary)', fontStyle: 'italic', marginTop: '2px' }}>
-          Intelligent session prioritization, topic clustering, and Notion-ready continuity digests
+          Time-fit session prioritization, source stacks, and Notion/Obsidian continuity digests
         </p>
       </div>
 
@@ -145,7 +145,7 @@ export const AIPreview: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#ffffff'
+              color: 'var(--nm-on-accent-soft, #ffffff)'
             }}
           >
             <Flame size={18} />

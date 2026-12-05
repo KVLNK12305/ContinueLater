@@ -62,7 +62,7 @@ export function getParserForUrl(url: string): LearningSource {
             thumbnail: '',
             type: 'reading',
             source: 'generic',
-            favicon: `https://www.google.com/s2/favicons?domain=${new URL(url).hostname}&sz=32`,
+            favicon: '',
             tags: ['Reading'],
             resumePoint: { scrollPercent: extraData?.scrollPercent || 0 },
             completionPercent: extraData?.scrollPercent || 0,

@@ -24,7 +24,7 @@ Progress: ${item.completionPercent}% completed
 Remaining time: ${remainingStr}
 
 Subtitle: ${item.subtitle}
-Captured via ContinueLater Chrome Extension.`;
+Captured via ContinueLater.`;
 
   const details = truncate(detailsRaw, 1000);
 

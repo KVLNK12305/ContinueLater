@@ -38,9 +38,9 @@ export const Dashboard: React.FC = () => {
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
-  // Unfinished items only for main dashboard
+  // Unfinished or currently resumed active items for main dashboard
   const unfinishedItems = useMemo(() => {
-    return items.filter((item) => item.status === 'unfinished' || item.status === 'snoozed');
+    return items.filter((item) => item.status === 'unfinished' || item.status === 'snoozed' || item.status === 'active');
   }, [items]);
 
   const filteredItems = useMemo(() => {

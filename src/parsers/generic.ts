@@ -30,7 +30,7 @@ export const GenericParser: LearningSource = {
       thumbnail,
       type: 'reading',
       source: 'generic',
-      favicon: `https://www.google.com/s2/favicons?domain=${hostname}&sz=32`,
+      favicon: '',
       tags: [hostname, 'Reading'].filter(Boolean),
       resumePoint: {
         scrollPercent

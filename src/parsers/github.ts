@@ -50,7 +50,7 @@ export const GitHubParser: LearningSource = {
 
     return {
       title,
-      subtitle: `${language} · ⭐ ${stars.toLocaleString()} stars`,
+      subtitle: `${language} · ${stars.toLocaleString()} stars`,
       url,
       thumbnail: `https://opengraph.githubassets.com/1/${repoName}`,
       type: 'github',

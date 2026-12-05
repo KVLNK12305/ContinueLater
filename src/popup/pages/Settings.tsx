@@ -197,7 +197,7 @@ export const SettingsPage: React.FC = () => {
             <Sun size={14} color="var(--nm-accent)" /> Theme & Aesthetics
           </h3>
           <span style={{ fontSize: '10px', color: 'var(--nm-text-secondary)', display: 'flex', alignItems: 'center', gap: '3px' }}>
-            <Moon size={10} /> OLED Black
+            <Moon size={10} /> Pixel Dark
           </span>
         </div>
         <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
@@ -214,7 +214,7 @@ export const SettingsPage: React.FC = () => {
                 textTransform: 'capitalize'
               }}
             >
-              {t === 'dark' ? 'Black Dark' : t}
+              {t === 'dark' ? 'Pixel Dark' : t}
             </button>
           ))}
         </div>
@@ -241,7 +241,7 @@ export const SettingsPage: React.FC = () => {
       {/* Capture Behavior Settings */}
       <div className="nm-card" style={sectionStyle}>
         <h3 style={sectionTitleStyle}>
-          <Settings size={14} color="var(--nm-accent)" /> Capture Options
+          <Settings size={14} color="var(--nm-accent)" /> Capture & Reminders
         </h3>
         <label 
           style={{ 
@@ -262,6 +262,39 @@ export const SettingsPage: React.FC = () => {
             style={{ accentColor: 'var(--nm-accent)', width: '16px', height: '16px' }}
           />
         </label>
+        <label 
+          style={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'space-between', 
+            cursor: 'pointer', 
+            fontSize: '12px',
+            color: 'var(--nm-text-primary)',
+            padding: '4px 0'
+          }}
+        >
+          <span>Enable reminder notifications</span>
+          <input
+            type="checkbox"
+            checked={settings.enableNotifications !== false}
+            onChange={(e) => updateSettings({ enableNotifications: e.target.checked })}
+            style={{ accentColor: 'var(--nm-accent)', width: '16px', height: '16px' }}
+          />
+        </label>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', paddingTop: '2px' }}>
+          <span style={{ fontSize: '11px', color: 'var(--nm-text-secondary)' }}>Idle pause timeout:</span>
+          <select
+            value={settings.idleTimeoutMinutes || 5}
+            onChange={(e) => updateSettings({ idleTimeoutMinutes: parseInt(e.target.value, 10) || 5 })}
+            className="nm-input"
+            style={{ padding: '6px 12px', fontSize: '12px', width: '120px' }}
+          >
+            <option value="3">3 Minutes</option>
+            <option value="5">5 Minutes</option>
+            <option value="10">10 Minutes</option>
+            <option value="15">15 Minutes</option>
+          </select>
+        </div>
       </div>
 
       {/* Auto Archiving Config */}
