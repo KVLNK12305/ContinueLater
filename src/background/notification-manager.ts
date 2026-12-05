@@ -13,19 +13,29 @@ export class NotificationManager {
 
     // Chrome notifications require an extension package path for iconUrl. Remote URLs are rejected.
     const iconUrl = 'icons/icon128.png';
+    const isFirefox = typeof navigator !== 'undefined' && /firefox|fxios/i.test(navigator.userAgent);
 
-    chrome.notifications.create(notificationId, {
-      type: 'basic',
-      iconUrl,
-      title: 'You never finished',
-      message: `${item.title}\n${remainingStr}`,
-      contextMessage: item.subtitle || 'ContinueLater Learning Continuity',
-      buttons: [
-        { title: '▶ Resume' },
-        { title: '⏰ Snooze 1hr' }
-      ],
-      priority: 2
-    });
+    const options = isFirefox
+      ? {
+          type: 'basic' as const,
+          iconUrl,
+          title: 'You never finished',
+          message: `${item.title}\n${remainingStr} · Click to resume`
+        }
+      : {
+          type: 'basic' as const,
+          iconUrl,
+          title: 'You never finished',
+          message: `${item.title}\n${remainingStr}`,
+          contextMessage: item.subtitle || 'ContinueLater Learning Continuity',
+          buttons: [
+            { title: 'Resume' },
+            { title: 'Snooze 1hr' }
+          ],
+          priority: 2
+        };
+
+    chrome.notifications.create(notificationId, options);
   }
 
   public static handleNotificationButtonClicked(notificationId: string, buttonIndex: number): void {

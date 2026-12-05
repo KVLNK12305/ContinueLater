@@ -1,16 +1,38 @@
 import { getParserForUrl } from '../parsers/registry';
 import { PageObserver } from './observer';
 import { generateId } from '../utils/id';
+import { SettingsStore } from '../storage/settings-store';
+import { DEFAULT_SETTINGS, UserSettings } from '../types/settings';
 
 (function initContinueLaterContentScript() {
+  if ((window as any).__continueLaterInitialized) return;
+  (window as any).__continueLaterInitialized = true;
+
   let currentUrl = window.location.href;
   let parser = getParserForUrl(currentUrl);
   let sessionId = generateId();
   let startTime = Date.now();
   let observer = new PageObserver();
+  let cachedSettings: UserSettings = DEFAULT_SETTINGS;
+
+  function formatTimestamp(seconds: number): string {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    const hrs = Math.floor(mins / 60);
+    if (hrs > 0) {
+      return `${hrs}:${String(mins % 60).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+    return `${mins}:${String(secs).padStart(2, '0')}`;
+  }
 
   // Floating Continuity HUD Pill
-  function showContinuityPill(percent: number, isPrompt = false, onConfirm?: () => void) {
+  function showContinuityPill(
+    percent: number,
+    isPrompt = false,
+    onConfirm?: () => void,
+    customText?: string
+  ) {
+    if (!document.body) return;
     const existing = document.getElementById('continue-later-hud-pill');
     if (existing) existing.remove();
 
@@ -58,7 +80,7 @@ import { generateId } from '../utils/id';
     iconSpan.appendChild(svg);
 
     const textSpan = document.createElement('span');
-    textSpan.textContent = isPrompt ? `Resume from ${percent}%?` : `Resumed at ${percent}%`;
+    textSpan.textContent = customText || (isPrompt ? `Resume from ${percent}%?` : `Resumed at ${percent}%`);
 
     pill.appendChild(iconSpan);
     pill.appendChild(textSpan);
@@ -146,20 +168,48 @@ import { generateId } from '../utils/id';
     if (percent <= 0 || percent > 100) return;
 
     const performScroll = () => {
+      const docsEditor = document.querySelector('.kix-appview-editor');
+      if (docsEditor && docsEditor.scrollHeight > docsEditor.clientHeight) {
+        const targetTop = ((docsEditor.scrollHeight - docsEditor.clientHeight) * percent) / 100;
+        docsEditor.scrollTo({ top: targetTop, behavior: 'smooth' });
+        showContinuityPill(percent);
+        return;
+      }
+
       const docEl = document.documentElement;
       const body = document.body;
-      const scrollHeight = Math.max(docEl.scrollHeight, body.scrollHeight) - window.innerHeight;
-      if (scrollHeight > 0) {
+      const scrollHeight = Math.max(docEl.scrollHeight, body?.scrollHeight || 0) - window.innerHeight;
+      if (scrollHeight > 20) {
         const targetTop = (scrollHeight * percent) / 100;
         window.scrollTo({ top: targetTop, behavior: 'smooth' });
         showContinuityPill(percent);
       }
     };
 
-    // Attempt scroll after initial layout
     setTimeout(performScroll, 350);
-    // Secondary attempt if content/images loaded asynchronously
     setTimeout(performScroll, 1200);
+  }
+
+  // Video timestamp restoration helper
+  function restoreVideoTimestamp(timestamp: number) {
+    if (timestamp <= 0) return;
+    let attempts = 0;
+
+    const attemptSeek = () => {
+      const video = document.querySelector('video');
+      if (video && video.readyState >= 1) {
+        video.currentTime = timestamp;
+        video.play().catch(() => {});
+        showContinuityPill(0, false, undefined, `Resumed at ${formatTimestamp(timestamp)}`);
+        return;
+      }
+      if (attempts < 10) {
+        attempts += 1;
+        setTimeout(attemptSeek, 500);
+      }
+    };
+
+    attemptSeek();
   }
 
   // Check for resume parameters on load
@@ -171,7 +221,6 @@ import { generateId } from '../utils/id';
         const percent = parseInt(hashMatch[1], 10);
         if (percent > 0) {
           restoreScrollPosition(percent);
-          // Clean hash from URL without reloading
           if (history.replaceState) {
             const cleanHash = window.location.hash.replace(/#cl-resume=\d+/, '');
             history.replaceState(null, '', window.location.pathname + window.location.search + cleanHash);
@@ -180,15 +229,38 @@ import { generateId } from '../utils/id';
         }
       }
 
-      // 2. If no hash, query background for existing unfinished session
+      // 2. Query background for existing unfinished session
       if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
         chrome.runtime.sendMessage({
           type: 'GET_SESSION_RESUME_INFO',
           url: currentUrl
         }, (res) => {
-          if (res?.item?.resumePoint?.scrollPercent && res.item.resumePoint.scrollPercent >= 5) {
-            const pct = res.item.resumePoint.scrollPercent;
-            // Show prompt to user
+          const item = res?.item;
+          if (!item?.resumePoint) return;
+
+          // YouTube video timestamp prompt (skip if URL already specifies ?t=)
+          if (item.source === 'youtube' && item.resumePoint.timestamp && item.resumePoint.timestamp >= 5) {
+            const urlObj = new URL(currentUrl);
+            if (!urlObj.searchParams.has('t')) {
+              const ts = item.resumePoint.timestamp;
+              showContinuityPill(
+                item.completionPercent || 0,
+                true,
+                () => restoreVideoTimestamp(ts),
+                `Resume at ${formatTimestamp(ts)}?`
+              );
+            }
+            return;
+          }
+
+          // Article / Docs scroll position prompt
+          if (
+            item.source !== 'youtube' &&
+            item.source !== 'pdf' &&
+            item.resumePoint.scrollPercent &&
+            item.resumePoint.scrollPercent >= 5
+          ) {
+            const pct = item.resumePoint.scrollPercent;
             showContinuityPill(pct, true, () => {
               restoreScrollPosition(pct);
             });
@@ -202,6 +274,11 @@ import { generateId } from '../utils/id';
 
   function sendProgressToBackground(isFinal = false, isManual = false) {
     try {
+      // Skip automatic capture of generic/search pages unless user explicitly opted in
+      if (!isManual && !cachedSettings.captureOnAnySite && (parser.name === 'generic' || parser.name === 'google-search')) {
+        return null;
+      }
+
       const state = observer.getState();
       const timeSpent = Math.round((Date.now() - startTime) / 1000);
       const extracted = parser.parse(document, currentUrl, {
@@ -228,27 +305,25 @@ import { generateId } from '../utils/id';
       }
       return extracted;
     } catch (e) {
-      // Ignore background communication errors on teardown
       return null;
     }
   }
 
-  function startSession() {
+  async function startSession() {
+    cachedSettings = await SettingsStore.get().catch(() => DEFAULT_SETTINGS);
     parser = getParserForUrl(currentUrl);
     sessionId = generateId();
     startTime = Date.now();
-    observer = new PageObserver();
+    observer.stop();
+    observer = new PageObserver(cachedSettings.idleTimeoutMinutes || 5);
     observer.start();
 
-    // Send initial snapshot after DOM parses
     setTimeout(() => sendProgressToBackground(false), 1200);
 
-    // Periodic autosave from observer
     observer.onAutosave(() => {
       sendProgressToBackground(false);
     });
 
-    // Check if user came to resume this session
     checkForResumeTrigger();
   }
 
@@ -297,6 +372,21 @@ import { generateId } from '../utils/id';
         showContinuityPill(extracted?.completionPercent || 0);
         return true;
       }
+    });
+  }
+
+  // Flush progress reliably when tab becomes hidden (before beforeunload)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      sendProgressToBackground(false);
+    }
+  });
+
+  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+    chrome.storage.onChanged.addListener(() => {
+      SettingsStore.get().then((s) => {
+        cachedSettings = s;
+      }).catch(() => {});
     });
   }
 

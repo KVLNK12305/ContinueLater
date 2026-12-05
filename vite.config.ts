@@ -31,12 +31,26 @@ function browserCompat(): Plugin {
             }
           }
 
-          // Ensure browser_specific_settings is retained for Firefox
-          if (target === 'firefox' && (manifest as any).browser_specific_settings) {
-            distManifest.browser_specific_settings = (manifest as any).browser_specific_settings;
+          // Ensure browser_specific_settings & panel configuration match target
+          if (target === 'firefox') {
+            if ((manifest as any).browser_specific_settings) {
+              distManifest.browser_specific_settings = (manifest as any).browser_specific_settings;
+            }
+            if (Array.isArray(distManifest.permissions)) {
+              distManifest.permissions = distManifest.permissions.filter((p: string) => p !== 'sidePanel');
+            }
+            delete distManifest.side_panel;
           } else if (target === 'chrome') {
-            // Chrome doesn't recognize browser_specific_settings
             delete distManifest.browser_specific_settings;
+            delete distManifest.sidebar_action;
+          }
+
+          // Ensure dynamic opt-in content script chunks can load on user-granted sites
+          if (Array.isArray(distManifest.web_accessible_resources)) {
+            distManifest.web_accessible_resources = distManifest.web_accessible_resources.map((entry: any) => ({
+              ...entry,
+              matches: ['http://*/*', 'https://*/*']
+            }));
           }
 
           fs.writeFileSync(distManifestPath, JSON.stringify(distManifest, null, 2), 'utf-8');

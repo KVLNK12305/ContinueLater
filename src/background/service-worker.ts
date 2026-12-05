@@ -21,6 +21,7 @@ async function refreshDynamicScripts() {
           id: 'generic-capture',
           js: [jsFile],
           matches: ['http://*/*', 'https://*/*'],
+          excludeMatches: manifest.content_scripts?.[0]?.matches || [],
           runAt: 'document_idle'
         }]);
         console.log('[SW] Dynamic content script registered.');
@@ -69,8 +70,12 @@ runStartupJobs();
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'LEARNING_PROGRESS_UPDATE') {
     const tabId = sender.tab?.id || 0;
-    tracker.handleProgressUpdate(tabId, message, message.isFinal);
-    sendResponse({ status: 'ok' });
+    tracker.handleProgressUpdate(tabId, message, message.isFinal).then(() => {
+      sendResponse({ status: 'ok' });
+    }).catch(() => {
+      sendResponse({ status: 'error' });
+    });
+    return true;
   } else if (message.type === 'REFRESH_DYNAMIC_SCRIPTS') {
     refreshDynamicScripts().then(() => sendResponse({ status: 'ok' }));
     return true; // Keep channel open for async response
@@ -100,12 +105,12 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   tracker.handleTabRemoved(tabId);
 });
 
-// Handle Alarms (smart reminders)
+    // Handle Alarms (smart reminders)
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name.startsWith('reminder_')) {
     const itemId = alarm.name.replace('reminder_', '');
-    LearningStore.getById(itemId).then((item) => {
-      if (item && item.status !== 'completed') {
+    Promise.all([LearningStore.getById(itemId), SettingsStore.get()]).then(([item, settings]) => {
+      if (item && item.status !== 'completed' && settings.enableNotifications !== false) {
         NotificationManager.showUnfinishedNotification(item);
       }
     });
@@ -134,7 +139,41 @@ async function saveTabSafely(tab: chrome.tabs.Tab) {
   try {
     const parser = getParserForUrl(tab.url);
     const hostname = new URL(tab.url).hostname.replace('www.', '');
-    const title = tab.title || 'Learning Webpage';
+    let title = tab.title || 'Learning Webpage';
+    let scrollPercent = 0;
+    let estimatedRemainingMinutes = 10;
+    let thumbnail = '';
+
+    // Extract active DOM snapshot using activeTab + scripting if content script was not injected
+    if (chrome.scripting?.executeScript && /^https?:/i.test(tab.url)) {
+      try {
+        const results = await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          func: () => {
+            const docEl = document.documentElement;
+            const body = document.body;
+            const scrollTop = window.pageYOffset || docEl?.scrollTop || body?.scrollTop || 0;
+            const scrollHeight = Math.max(docEl?.scrollHeight || 0, body?.scrollHeight || 0) - window.innerHeight;
+            const pct = scrollHeight > 20 ? Math.min(100, Math.max(0, Math.round((scrollTop / scrollHeight) * 100))) : 0;
+            const words = (body?.textContent || '').trim().split(/\s+/).filter(Boolean).length;
+            const totalMins = Math.max(1, Math.ceil(words / 225));
+            const remMins = Math.max(0, Math.ceil(totalMins * (1 - pct / 100)));
+            const ogImg = document.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
+            const h1 = document.querySelector('h1')?.textContent?.trim() || '';
+            return { pct, remMins, ogImg, h1 };
+          }
+        });
+        const snap = results?.[0]?.result;
+        if (snap) {
+          scrollPercent = snap.pct;
+          estimatedRemainingMinutes = snap.remMins || 5;
+          thumbnail = snap.ogImg;
+          if (snap.h1 && title === 'Learning Webpage') title = snap.h1;
+        }
+      } catch {
+        // Restricted tab (chrome://, about:, PDF embed) - use tab metadata
+      }
+    }
 
     await LearningStore.save({
       id: safeUrlId(tab.url),
@@ -142,17 +181,17 @@ async function saveTabSafely(tab: chrome.tabs.Tab) {
       title,
       subtitle: hostname,
       url: tab.url,
-      thumbnail: '',
-      resumePoint: { scrollPercent: 0 },
-      completionPercent: 0,
-      estimatedRemainingMinutes: 10,
+      thumbnail,
+      resumePoint: { scrollPercent },
+      completionPercent: scrollPercent,
+      estimatedRemainingMinutes,
       firstSeen: Date.now(),
       lastSeen: Date.now(),
       source: parser.name,
       tags: [hostname, 'Learning'].filter(Boolean),
-      favicon: tab.favIconUrl || `https://www.google.com/s2/favicons?domain=${hostname}&sz=32`,
-      readingProgress: 0,
-      watchProgress: 0,
+      favicon: tab.favIconUrl || '',
+      readingProgress: parser.name === 'youtube' ? 0 : scrollPercent,
+      watchProgress: parser.name === 'youtube' ? scrollPercent : 0,
       status: 'unfinished',
       metadata: { headline: title },
       schemaVersion: 2
