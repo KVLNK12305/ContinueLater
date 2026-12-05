@@ -11,8 +11,14 @@ export class SettingsStore {
         });
       });
     }
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : DEFAULT_SETTINGS;
+    try {
+      const raw = typeof localStorage !== 'undefined' && typeof localStorage?.getItem === 'function'
+        ? localStorage.getItem(SETTINGS_KEY)
+        : null;
+      return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : DEFAULT_SETTINGS;
+    } catch {
+      return DEFAULT_SETTINGS;
+    }
   }
 
   static async update(partial: Partial<UserSettings>): Promise<UserSettings> {
@@ -22,8 +28,12 @@ export class SettingsStore {
       await new Promise<void>((resolve) => {
         chrome.storage.local.set({ [SETTINGS_KEY]: updated }, () => resolve());
       });
-    } else {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(updated));
+    } else if (typeof localStorage !== 'undefined' && typeof localStorage?.setItem === 'function') {
+      try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
     }
     return updated;
   }

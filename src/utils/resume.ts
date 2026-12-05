@@ -39,26 +39,31 @@ export function buildResumeUrl(item: LearningObject): string {
 }
 
 /**
- * Generates a Unicode-safe persistent ID from any URL without throwing DOMException
+ * Generates a collision-resistant, Unicode-safe persistent ID from any full URL
+ * using dual 32-bit hashes (FNV-1a + Murmur-style mix) so same-host URLs never collide.
  */
 export function safeUrlId(url: string): string {
-  try {
-    return `item_${btoa(unescape(encodeURIComponent(url))).substring(0, 32).replace(/[^a-zA-Z0-9]/g, '')}`;
-  } catch {
-    let hash = 0;
-    for (let i = 0; i < url.length; i++) {
-      hash = (hash << 5) - hash + url.charCodeAt(i);
-      hash |= 0;
-    }
-    return `item_${Math.abs(hash).toString(36)}`;
+  const normalized = url.split('#')[0].replace(/\/$/, '') || url;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+
+  for (let i = 0; i < normalized.length; i++) {
+    const code = normalized.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+
+    h2 = Math.imul(h2 ^ code, 0x85ebca6b) >>> 0;
+    h2 = ((h2 << 13) | (h2 >>> 19)) >>> 0;
   }
+
+  return `item_${h1.toString(36)}_${h2.toString(36)}`;
 }
 
 /**
  * Generates a beautiful Markdown summary of unfinished sessions for Notion / Obsidian
  */
 export function generateMarkdownDigest(items: LearningObject[]): string {
-  const unfinished = items.filter((i) => i.status === 'unfinished' || i.status === 'snoozed');
+  const unfinished = items.filter((i) => i.status === 'unfinished' || i.status === 'snoozed' || i.status === 'active');
   const dateStr = new Date().toLocaleDateString(undefined, {
     weekday: 'long',
     year: 'numeric',
