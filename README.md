@@ -1,9 +1,9 @@
-# ContinueLater 🚀
+# ContinueLater
 
-> A cross-browser extension (Chrome & Firefox) built to explore Manifest V3, track unfinished rabbit holes, and never lose your place when learning online.
+> A privacy-first, cross-browser extension (Chrome & Firefox, Manifest V3) that remembers where you left off across YouTube videos, articles, GitHub repos, and docs — so unfinished learning doesn't turn into a bookmark graveyard.
 
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-brightgreen)](https://developer.chrome.com/docs/extensions/mv3/intro/)
-[![Firefox & Chrome](https://img.shields.io/badge/Browsers-Chrome%20%7C%20Firefox-orange)](https://addons.mozilla.org)
+[![Firefox & Chrome](https://img.shields.io/badge/Browsers-Chrome%20%7C%20Firefox-orange)](https://github.com/KVLNK12305/ContinueLater/releases)
 [![React 18](https://img.shields.io/badge/React-18.2-blue)](https://react.dev/)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5.3-blue)](https://www.typescriptlang.org/)
 [![Vite 5](https://img.shields.io/badge/Vite-5.1-purple)](https://vitejs.dev/)
@@ -11,48 +11,34 @@
 
 ---
 
-### 💡 Why I built this
+### Why ContinueLater?
 
-Like many people who love learning on the internet, I constantly find myself with 20+ tabs open — deep-dive YouTube tutorials, long Substack essays, GitHub repositories, and tech documentation. 
+Traditional bookmarks and "read later" queues only save a URL — you lose context, forget *where* you stopped, and never reopen them. Browser history buries everything under noise.
 
-More often than not, something interrupts the session: a tab gets closed, I have to step away, or I just lose track of where I was. Traditional bookmarks always ended up becoming an endless "read later" graveyard, and browser history was just too cluttered to find specific spots.
-
-I built **ContinueLater** as a fun personal project to learn something new and solve my own daily habit problem. Instead of saving links manually, it quietly remembers where you were in an article or video so you can jump right back into the flow when you're ready.
+**ContinueLater** stays quiet until you're engaged in real learning content, saves your timestamp or scroll depth automatically, and lets you resume in one click from the popup, persistent Side Panel, or scheduled reminder.
 
 ---
 
-### ✨ What it does
+### Features
 
-- 🎯 **Picks up where you left off**: Automatically senses scroll progress, video timestamps, or PDF pages when you navigate away or close a learning tab.
-- 🌐 **Platform-aware parsers**: Includes custom extractors for sites I regularly use to learn — YouTube, GitHub, Substack, Medium, Dev.to, Hashnode, Wikipedia, Google Docs, and PDFs (with a generic fallback for other blogs).
-- ⏰ **Gentle reminders**: Set quick nudges (*"Tomorrow"*, *"After Lunch"*, *"This Evening"*) with native Chrome notifications so good intentions don't get forgotten.
-- 📅 **Zero-backend calendar & email links**: Quick one-click export to Google Calendar or email using URL schemes (`calendar.google.com` and `mailto:`), with no external server or API tokens needed.
-- 🔥 **Playful stats & streaks**: A fun insights tab with streaks, XP, and badges to keep learning motivating.
-- ⚡ **Instant search (`Ctrl+Shift+L` / `Cmd+Shift+L`)**: A fast popup dashboard to search and filter through saved learning sessions anytime.
-
----
-
-### 🧠 What I learned building this
-
-This project was a great hands-on way to explore several technologies and patterns:
-
-1. **Manifest V3 & Chrome Extension Lifecycle**: Navigating the transition to background service workers, event-driven alarms (`chrome.alarms`), and content scripts.
-2. **DOM Progress Tracking**: Experimenting with `MutationObserver`, video playback events, and scroll thresholds across diverse web page structures.
-3. **Local-First & Offline Architecture**: Managing extension state and CRUD operations solely using `chrome.storage.local` — keeping it private, fast, and free of backend costs.
-4. **Modern Extension Tooling**: Setting up Vite with `@crxjs/vite-plugin`, React, TypeScript, and Vitest for a smooth development and testing workflow.
+- **Exact-Point Resume**: Remembers YouTube timestamps, article scroll percentages, Google Docs scroll position, and PDF.js page numbers, with a non-intrusive in-page Resume HUD.
+- **Scoped Platform Capture + Opt-In Everywhere**: Runs automatically only on curated learning sites (`YouTube`, `GitHub`, `Substack`, `Medium`, `Dev.to`, `Hashnode`, `Wikipedia`, `Google Docs`). Save any other page manually with one click (`Save Tab`) or opt in to site-wide capture from Settings.
+- **Focus Planner & Stacks**: Filter your queue by how much time you have (`< 15 min`, `15–30 min`, `30+ min`), browse grouped source stacks, or copy a Notion/Obsidian-ready Markdown digest.
+- **Zero-Backend Reminders & Calendar**: Schedule browser notifications (`Tomorrow`, `After Lunch`, `This Evening`, custom time) or export sessions to Google Calendar / `mailto:` with zero API keys.
+- **Popup + Persistent Side Panel**: Use the compact `Ctrl+Shift+L` / `Cmd+Shift+L` popup or keep your queue open in Chrome's Side Panel / Firefox Sidebar.
+- **Progression & Pitch-Black Dark Mode**: Standardized XP levels, Elo-style Continuous Learning Rating, 12 achievements, unlockable gameplay perks (`Flow Surge`, `Streak Shield`), and WCAG AAA `#000000` OLED dark mode.
 
 ---
 
-### 🔒 Privacy & Local-First
+### Privacy & Local-First
 
-- **100% Offline**: All sessions, settings, and stats live directly in your browser's `chrome.storage.local`.
-- **No Trackers, No Servers**: No analytics, external telemetry, database accounts, or paid API keys.
+- **100% Local Storage**: Sessions, settings, and stats stay in `chrome.storage.local` and `chrome.storage.session`.
+- **Zero External Requests**: No trackers, no analytics, no accounts, no remote Google Fonts or remote favicon lookups leaking your URLs.
+- **Minimal Permissions by Default**: Uses scoped site matching plus `activeTab` + optional host permissions.
 
 ---
 
-### 🛠️ Trying it out locally
-
-If you'd like to test it out or tinker with the code:
+### Trying it out locally
 
 #### Prerequisites
 - Node.js 18+
@@ -60,49 +46,35 @@ If you'd like to test it out or tinker with the code:
 
 #### 1. Setup & Build
 ```bash
-# Clone the repository
-git clone https://github.com/your-username/ContinueLater.git
+git clone https://github.com/KVLNK12305/ContinueLater.git
 cd ContinueLater
-
-# Install dependencies
-pnpm install
-
-# Build the extension
-pnpm run build
+npm install
+npm run package
 ```
 
+This builds dedicated packages:
+- `continue-later-chrome.zip` (Chrome MV3 `service_worker` + `side_panel`)
+- `continue-later-firefox.zip` (Firefox MV3 `background.scripts` + `sidebar_action`)
+
 #### 2. Load into Chrome
-1. Open Google Chrome and go to `chrome://extensions/`.
-2. Turn on **Developer mode** (top-right corner).
-3. Click **Load unpacked**.
-4. Select the `dist/` directory generated in this repository.
-5. Pin **ContinueLater** to your extensions toolbar!
+1. Open `chrome://extensions/` and enable **Developer mode**.
+2. Run `npm run build:chrome` and click **Load unpacked** → select `dist/`.
 
 #### 3. Load into Firefox
-1. Open Firefox and go to `about:debugging#/runtime/this-firefox`.
-2. Click **Load Temporary Add-on...**.
-3. Select the `dist/manifest.json` file.
-4. The add-on is now loaded and available in your Firefox toolbar!
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Run `npm run build:firefox`, click **Load Temporary Add-on...**, and select `dist/manifest.json`.
 
 ---
 
-### 💻 Useful Commands
+### Commands
 
 ```bash
-# Start Vite dev server with hot reload
-pnpm run dev
-
-# Run Vitest test suite
-pnpm test
-
-# Type check & build for Chrome & Firefox
-pnpm run build
-
-# Validate Firefox Add-on with Mozilla addons-linter
-pnpm run lint:addon
-
-# Bundle into a distributable zip
-pnpm run package
+npm run dev            # Start Vite dev server
+npm test               # Run Vitest unit test suite
+npm run build:chrome   # Type-check & build Chrome bundle
+npm run build:firefox  # Type-check & build Firefox bundle
+npm run lint:addon     # Validate Firefox dist/ with addons-linter
+npm run package        # Build & zip both Chrome and Firefox packages
 ```
 
 ---
