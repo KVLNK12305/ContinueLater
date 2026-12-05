@@ -51,7 +51,7 @@ export const StreakDisplay: React.FC<StreakDisplayProps> = ({ streak, xp, level,
             padding: '1px 6px',
             borderRadius: '10px',
             background: 'var(--nm-accent-soft)',
-            color: '#ffffff',
+            color: 'var(--nm-on-accent-soft, #ffffff)',
             display: 'inline-flex',
             alignItems: 'center',
             gap: '3px'

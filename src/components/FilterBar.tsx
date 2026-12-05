@@ -57,7 +57,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                   padding: '1px 6px',
                   borderRadius: '10px',
                   background: isActive ? 'var(--nm-accent-soft)' : 'var(--nm-shadow-dark)',
-                  color: isActive ? '#ffffff' : 'var(--nm-text-primary)',
+                  color: isActive ? 'var(--nm-on-accent-soft, #ffffff)' : 'var(--nm-text-primary)',
                   marginLeft: '4px',
                   transition: 'background-color 0.2s ease'
                 }}

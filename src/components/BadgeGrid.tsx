@@ -189,7 +189,7 @@ export const BadgeGrid: React.FC<BadgeGridProps> = ({
                     style={{
                       fontSize: '8px',
                       fontWeight: 700,
-                      color: 'var(--nm-accent-soft)',
+                      color: 'var(--nm-accent)',
                       marginTop: '2px',
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -252,7 +252,7 @@ export const BadgeGrid: React.FC<BadgeGridProps> = ({
                           padding: '1px 5px',
                           borderRadius: '4px',
                           background: isUnlocked ? 'var(--nm-accent-soft)' : 'var(--nm-shadow-dark)',
-                          color: '#ffffff',
+                          color: isUnlocked ? 'var(--nm-on-accent-soft, #ffffff)' : 'var(--nm-text-primary)',
                           textTransform: 'uppercase'
                         }}
                       >
