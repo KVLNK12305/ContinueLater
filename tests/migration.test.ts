@@ -52,8 +52,8 @@ describe('Schema Migrations', () => {
     // Trigger migration
     await migrateStorageIfNeeded();
 
-    // Verify it updated schema version to version 2
-    expect(localStorage.getItem('continue_later_schema_version')).toBe('2');
+    // Verify it ran every migration
+    expect(localStorage.getItem('continue_later_schema_version')).toBe('3');
 
     // Verify items were migrated to include v1 fields
     const items = await LearningStore.getAll();

@@ -1,4 +1,5 @@
 import { LearningObject } from '../types/learning-object';
+import { canonicalUrl } from '../utils/url';
 
 const STORAGE_KEY = 'continue_later_items';
 
@@ -11,7 +12,7 @@ function runSerialized<T>(op: () => Promise<T>): Promise<T> {
 }
 
 function normalizeUrl(url: string): string {
-  return url.split('#')[0].replace(/\/$/, '');
+  return canonicalUrl(url);
 }
 
 /**
@@ -52,6 +53,8 @@ async function setStorageData<T>(key: string, value: T): Promise<void> {
 }
 
 export class LearningStore {
+  static readonly KEY = STORAGE_KEY;
+
   static async getAll(): Promise<LearningObject[]> {
     return getStorageData<LearningObject[]>(STORAGE_KEY, []);
   }
@@ -82,10 +85,14 @@ export class LearningStore {
       };
 
       if (existingIndex >= 0) {
+        // Keep the stored id: reminders are keyed by it (alarm `reminder_<id>`).
         items[existingIndex] = {
           ...items[existingIndex],
-          ...itemToSave
+          ...itemToSave,
+          id: items[existingIndex].id
         };
+        await setStorageData(STORAGE_KEY, items);
+        return items[existingIndex];
       } else {
         items.unshift(itemToSave);
       }
@@ -109,6 +116,13 @@ export class LearningStore {
         item.lastSeen = Date.now();
         await setStorageData(STORAGE_KEY, items);
       }
+    });
+  }
+
+  /** Overwrite the whole list as-is (no lastSeen bump). For migrations and imports. */
+  static async replaceAll(items: LearningObject[]): Promise<void> {
+    return runSerialized(async () => {
+      await setStorageData(STORAGE_KEY, items);
     });
   }
 

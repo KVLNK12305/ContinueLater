@@ -1,4 +1,5 @@
 import { LearningObject } from '../types/learning-object';
+import { canonicalUrl } from './url';
 
 /**
  * Builds an enriched resume URL that takes the user directly back
@@ -43,7 +44,7 @@ export function buildResumeUrl(item: LearningObject): string {
  * using dual 32-bit hashes (FNV-1a + Murmur-style mix) so same-host URLs never collide.
  */
 export function safeUrlId(url: string): string {
-  const normalized = url.split('#')[0].replace(/\/$/, '') || url;
+  const normalized = canonicalUrl(url) || url;
   let h1 = 0x811c9dc5;
   let h2 = 0x01000193;
 
