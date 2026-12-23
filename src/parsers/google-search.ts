@@ -20,7 +20,6 @@ export const GoogleSearchParser: LearningSource = {
     });
 
     const scrollPercent = extraData?.scrollPercent || 0;
-    const timeSpentSeconds = extraData?.timeSpent || 0;
 
     return {
       title: searchQuery ? `Search: "${searchQuery}"` : 'Google Search',

@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "lint": "eslint .",
     "lint:addon": "npx addons-linter dist/",
     "package:chrome": "npm run build:chrome && cd dist && zip -r ../continue-later-chrome.zip .",
     "package:firefox": "npm run build:firefox && cd dist && zip -r ../continue-later-firefox.zip . && cp ../continue-later-firefox.zip ../continue-later-extension.zip",
@@ -24,13 +25,18 @@
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "^2.0.0-beta.23",
+    "@eslint/js": "^9.39.5",
     "@types/chrome": "^0.0.260",
     "@types/node": "^20.11.24",
     "@types/react": "^18.2.61",
     "@types/react-dom": "^18.2.19",
     "@vitejs/plugin-react": "^4.2.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^15.15.0",
     "jsdom": "^24.0.0",
     "typescript": "^5.3.3",
+    "typescript-eslint": "^8.77.0",
     "vite": "^5.1.4",
     "vitest": "^1.3.1"
   }

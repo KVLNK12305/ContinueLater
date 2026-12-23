@@ -15,7 +15,6 @@ export const GitHubParser: LearningSource = {
     // Sub-path detection: README vs Discussion vs File
     const isDiscussion = url.includes('/discussions');
     const isBlob = url.includes('/blob/');
-    const isReadme = !isDiscussion && !isBlob;
 
     // Stars
     const starEl = doc.querySelector('#repo-stars-counter-star, .js-social-count, a[href$="/stargazers"]');

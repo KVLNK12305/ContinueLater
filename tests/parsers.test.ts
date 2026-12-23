@@ -1,11 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { getParserForUrl } from '../src/parsers/registry';
 import { YoutubeParser } from '../src/parsers/youtube';
-import { GoogleSearchParser } from '../src/parsers/google-search';
-import { SubstackParser } from '../src/parsers/substack';
-import { MediumParser } from '../src/parsers/medium';
 import { GitHubParser } from '../src/parsers/github';
-import { WikipediaParser } from '../src/parsers/wikipedia';
 import { PdfParser } from '../src/parsers/pdf';
 
 describe('Parser System & Registry', () => {

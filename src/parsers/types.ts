@@ -1,5 +1,5 @@
 import { SourceType, LearningType } from '../types/enums';
-import { LearningObject, SourceMetadata, ResumePoint } from '../types/learning-object';
+import { SourceMetadata, ResumePoint } from '../types/learning-object';
 
 export interface ExtractedLearningData {
   title: string;
