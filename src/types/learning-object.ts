@@ -45,6 +45,8 @@ export interface LearningObject {
   watchProgress: number; // 0 to 100
   status: LearningStatus;
   scheduledTime?: number; // Epoch timestamp for smart reminders
+  activeSeconds?: number; // Total measured active time across all sessions
+  lastRecoveredAt?: number; // When resuming this item last earned recovery XP
   metadata: SourceMetadata;
   schemaVersion: number;
 }

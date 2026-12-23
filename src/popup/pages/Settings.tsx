@@ -1,6 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { useSettings } from '../../hooks/useSettings';
 import { LearningStore } from '../../storage/learning-store';
+import { sendCommand } from '../../utils/commands-client';
+
+function downloadFile(contents: string, type: string, filename: string) {
+  const url = URL.createObjectURL(new Blob([contents], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  // Give the download a moment to start before releasing the blob.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
 import { generateMarkdownDigest } from '../../utils/resume';
 import { Sun, Download, Upload, Keyboard, ShieldAlert, Settings, Archive, FileText, Trash2, Moon } from 'lucide-react';
 
@@ -49,23 +60,20 @@ export const SettingsPage: React.FC = () => {
 
   const handleExport = async () => {
     const items = await LearningStore.getAll();
-    const blob = new Blob([JSON.stringify({ settings, items }, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `continue-later-backup-${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
+    downloadFile(
+      JSON.stringify({ schemaVersion: 2, settings, items }, null, 2),
+      'application/json',
+      `continue-later-backup-${new Date().toISOString().split('T')[0]}.json`
+    );
   };
 
   const handleExportMarkdown = async () => {
     const items = await LearningStore.getAll();
-    const md = generateMarkdownDigest(items);
-    const blob = new Blob([md], { type: 'text/markdown' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `continue-later-digest-${new Date().toISOString().split('T')[0]}.md`;
-    a.click();
+    downloadFile(
+      generateMarkdownDigest(items),
+      'text/markdown',
+      `continue-later-digest-${new Date().toISOString().split('T')[0]}.md`
+    );
   };
 
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -76,15 +84,18 @@ export const SettingsPage: React.FC = () => {
     reader.onload = async (evt) => {
       try {
         const data = JSON.parse(evt.target?.result as string);
-        if (data.items && Array.isArray(data.items)) {
-          for (const item of data.items) {
-            await LearningStore.save(item);
-          }
-          alert('Successfully imported learning data!');
-          window.location.reload();
+        const res = await sendCommand({ type: 'IMPORT_ITEMS', items: data?.items });
+        if (!res.ok) {
+          alert(`Import failed: ${res.error}`);
+          return;
         }
-      } catch (err) {
+        const skipped = res.skipped ? ` ${res.skipped} invalid entries were skipped.` : '';
+        alert(`Imported ${res.imported} sessions.${skipped}`);
+        window.location.reload();
+      } catch {
         alert('Failed to parse backup JSON file.');
+      } finally {
+        e.target.value = '';
       }
     };
     reader.readAsText(file);
@@ -101,15 +112,18 @@ export const SettingsPage: React.FC = () => {
       settings,
       items
     };
-    const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `continue-later-export-clear-${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
+    downloadFile(
+      JSON.stringify(backupData, null, 2),
+      'application/json',
+      `continue-later-export-clear-${new Date().toISOString().split('T')[0]}.json`
+    );
 
     // 2. Clear
-    await LearningStore.clearAll();
+    const res = await sendCommand({ type: 'CLEAR_ALL_ITEMS' });
+    if (!res.ok) {
+      alert(`Could not clear storage: ${res.error}`);
+      return;
+    }
     alert('Data exported and local storage cleared successfully.');
     window.location.reload();
   };

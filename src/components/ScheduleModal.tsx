@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ScheduleOption } from '../types/enums';
-import { AlarmManager } from '../background/alarm-manager';
+import { sendCommand } from '../utils/commands-client';
 import { Clock, X } from 'lucide-react';
 
 interface ScheduleModalProps {
@@ -18,13 +18,31 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
 }) => {
   const [selectedOption, setSelectedOption] = useState<ScheduleOption>('tomorrow');
   const [customDateTime, setCustomDateTime] = useState<string>('');
+  const [error, setError] = useState<string>('');
+  const [saving, setSaving] = useState(false);
+
+  const needsCustomDate = selectedOption === 'custom' && !customDateTime;
 
   const handleSave = async () => {
-    const customDate = customDateTime ? new Date(customDateTime) : undefined;
-    await AlarmManager.scheduleReminder(itemId, selectedOption, customDate);
+    setError('');
+    setSaving(true);
+    const customTime = selectedOption === 'custom' && customDateTime ? new Date(customDateTime).getTime() : undefined;
+    const res = await sendCommand({ type: 'SCHEDULE_REMINDER', id: itemId, option: selectedOption, customTime });
+    setSaving(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
     onScheduled();
     onClose();
   };
+
+  // datetime-local wants local time without seconds, e.g. 2026-12-23T16:05
+  const minLocal = (() => {
+    const d = new Date(Date.now() + 60 * 1000);
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  })();
 
   const options: { key: ScheduleOption; label: string; sub: string }[] = [
     { key: 'tomorrow', label: 'Tomorrow', sub: 'Same time tomorrow' },
@@ -137,6 +155,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
               <input
                 type="datetime-local"
                 value={customDateTime}
+                min={minLocal}
                 onChange={(e) => setCustomDateTime(e.target.value)}
                 className="nm-input"
               />
@@ -162,8 +181,14 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
           >
             Cancel
           </button>
+          {error && (
+            <span role="alert" style={{ marginRight: 'auto', alignSelf: 'center', fontSize: '11px', color: 'var(--nm-danger)' }}>
+              {error}
+            </span>
+          )}
           <button
             onClick={handleSave}
+            disabled={saving || needsCustomDate}
             className={`nm-btn ${selectedOption === 'never' ? 'nm-btn-secondary' : 'nm-btn-primary'}`}
             style={{
               padding: '6px 14px',

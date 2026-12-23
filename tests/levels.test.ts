@@ -117,7 +117,10 @@ describe('Standardized Levels & Ratings Engine', () => {
     expect(lvl3Stats.xp).toBe(575);
 
     // Level 7+ preserves streak across a 1-calendar-day miss (two days ago)
-    const twoDaysAgo = new Date(Date.now() - 2 * 86400000).toISOString().split('T')[0];
+    const { localDateKey } = await import('../src/storage/stats-store');
+    const d = new Date();
+    d.setDate(d.getDate() - 2);
+    const twoDaysAgo = localDateKey(d);
     await StatsStore.save({
       ...INITIAL_STATS,
       xp: 3000,

@@ -1,8 +1,6 @@
 import { LearningObject } from '../types/learning-object';
 import { formatRemainingTime } from '../utils/time';
-import { LearningStore } from '../storage/learning-store';
-import { StatsStore } from '../storage/stats-store';
-import { buildResumeUrl } from '../utils/resume';
+import type { Command, CommandResult } from './commands';
 
 export class NotificationManager {
   public static async showUnfinishedNotification(item: LearningObject): Promise<void> {
@@ -35,47 +33,31 @@ export class NotificationManager {
           priority: 2
         };
 
-    chrome.notifications.create(notificationId, options);
+    await chrome.notifications.create(notificationId, options);
   }
 
-  public static handleNotificationButtonClicked(notificationId: string, buttonIndex: number): void {
-    if (!notificationId.startsWith('notify_')) return;
-    const itemId = notificationId.replace('notify_', '');
-
-    LearningStore.getById(itemId).then((item) => {
-      if (!item) return;
-
-      if (buttonIndex === 0) {
-        // Resume button: open tab & record recovery stat
-        const resumeUrl = buildResumeUrl(item);
-        if (typeof chrome !== 'undefined' && chrome.tabs) {
-          chrome.tabs.create({ url: resumeUrl });
-        }
-        StatsStore.recordActivity('recover', 0, item.tags?.[0] || '');
-        LearningStore.updateStatus(itemId, 'active');
-      } else if (buttonIndex === 1) {
-        // Snooze 1 hour
-        if (typeof chrome !== 'undefined' && chrome.alarms) {
-          chrome.alarms.create(`reminder_${item.id}`, { delayInMinutes: 60 });
-        }
-        LearningStore.updateStatus(itemId, 'snoozed', Date.now() + 3600000);
-      }
-
-      chrome.notifications.clear(notificationId);
-    });
+  public static handleNotificationButtonClicked(
+    notificationId: string,
+    buttonIndex: number,
+    run: (cmd: Command) => Promise<CommandResult>
+  ): void {
+    const itemId = itemIdFromNotification(notificationId);
+    if (!itemId) return;
+    const cmd: Command =
+      buttonIndex === 0 ? { type: 'RESUME_ITEM', id: itemId } : { type: 'SNOOZE_ITEM', id: itemId, minutes: 60 };
+    run(cmd).finally(() => chrome.notifications.clear(notificationId));
   }
 
-  public static handleNotificationClicked(notificationId: string): void {
-    if (!notificationId.startsWith('notify_')) return;
-    const itemId = notificationId.replace('notify_', '');
-
-    LearningStore.getById(itemId).then((item) => {
-      if (item && typeof chrome !== 'undefined' && chrome.tabs) {
-        const resumeUrl = buildResumeUrl(item);
-        chrome.tabs.create({ url: resumeUrl });
-        StatsStore.recordActivity('recover', 0, item.tags?.[0] || '');
-      }
-      chrome.notifications.clear(notificationId);
-    });
+  public static handleNotificationClicked(
+    notificationId: string,
+    run: (cmd: Command) => Promise<CommandResult>
+  ): void {
+    const itemId = itemIdFromNotification(notificationId);
+    if (!itemId) return;
+    run({ type: 'RESUME_ITEM', id: itemId }).finally(() => chrome.notifications.clear(notificationId));
   }
+}
+
+function itemIdFromNotification(notificationId: string): string | null {
+  return notificationId.startsWith('notify_') ? notificationId.slice('notify_'.length) : null;
 }

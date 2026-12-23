@@ -24,7 +24,13 @@ export interface UserStats {
   rating?: number; // Learning Continuity Rating (Elo-style 1000+)
   topTopics: { topic: string; count: number }[];
   unlockedBadges: string[]; // Badge IDs
+  /** Measured active time; totalLearningMinutes is derived from it. */
+  totalLearningSeconds?: number;
+  /** Finished sessions per kind, for the per-kind badges. */
+  finishedByCategory?: Record<FinishCategory, number>;
 }
+
+export type FinishCategory = 'articles' | 'video' | 'code';
 
 export const INITIAL_STATS: UserStats = {
   sessionsStarted: 0,

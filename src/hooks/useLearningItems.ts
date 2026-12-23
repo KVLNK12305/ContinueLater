@@ -1,65 +1,64 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { LearningObject } from '../types/learning-object';
 import { LearningStore } from '../storage/learning-store';
-import { StatsStore } from '../storage/stats-store';
-import { buildResumeUrl } from '../utils/resume';
+import { sendCommand } from '../utils/commands-client';
 
 export function useLearningItems() {
   const [items, setItems] = useState<LearningObject[]>([]);
+  // True only until the first load: later refreshes keep the list on screen instead of flashing a placeholder.
   const [loading, setLoading] = useState(true);
+  const mounted = useRef(true);
 
   const refreshItems = useCallback(async () => {
-    setLoading(true);
     try {
       const data = await LearningStore.getAll();
-      setItems(data.filter((item) => item.status !== 'archived'));
+      if (mounted.current) setItems(data.filter((item) => item.status !== 'archived'));
     } finally {
-      setLoading(false);
+      if (mounted.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    mounted.current = true;
     refreshItems();
 
-    // Listen to storage changes for live UI updates
-    const handleStorageChange = () => refreshItems();
+    // Live updates, but only when the item list itself changed (not stats, settings or cooldowns).
+    const handleStorageChange = (changes: Record<string, unknown>, area: string) => {
+      if (area === 'local' && LearningStore.KEY in changes) refreshItems();
+    };
     if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
       chrome.storage.onChanged.addListener(handleStorageChange);
-      return () => chrome.storage.onChanged.removeListener(handleStorageChange);
+      return () => {
+        mounted.current = false;
+        chrome.storage.onChanged.removeListener(handleStorageChange);
+      };
     }
+    return () => {
+      mounted.current = false;
+    };
   }, [refreshItems]);
 
+  // The background opens the tab and updates the item, so this keeps working after the popup closes.
   const resumeItem = useCallback(async (item: LearningObject) => {
-    const resumeUrl = buildResumeUrl(item);
-    if (typeof chrome !== 'undefined' && chrome.tabs) {
-      chrome.tabs.create({ url: resumeUrl });
-    } else {
-      window.open(resumeUrl, '_blank');
-    }
-    await StatsStore.recordActivity('recover', 0, item.tags?.[0] || '');
-    await LearningStore.updateStatus(item.id, 'active');
-    await refreshItems();
-  }, [refreshItems]);
+    await sendCommand({ type: 'RESUME_ITEM', id: item.id });
+  }, []);
 
   const deleteItem = useCallback(async (id: string) => {
-    await LearningStore.delete(id);
-    await refreshItems();
+    setItems((prev) => prev.filter((i) => i.id !== id));
+    const res = await sendCommand({ type: 'DELETE_ITEM', id });
+    if (!res.ok) await refreshItems();
   }, [refreshItems]);
 
   const markCompleted = useCallback(async (item: LearningObject) => {
-    await LearningStore.updateStatus(item.id, 'completed');
-    await StatsStore.recordActivity('finish', item.estimatedRemainingMinutes || 5, item.tags?.[0] || '');
+    await sendCommand({ type: 'COMPLETE_ITEM', id: item.id });
     await refreshItems();
   }, [refreshItems]);
 
   const captureCurrentTab = useCallback(async (): Promise<boolean> => {
     if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
-      return new Promise((resolve) => {
-        chrome.runtime.sendMessage({ type: 'CAPTURE_CURRENT_TAB' }, async (res) => {
-          await refreshItems();
-          resolve(res?.status === 'ok');
-        });
-      });
+      const res = await chrome.runtime.sendMessage({ type: 'CAPTURE_CURRENT_TAB' }).catch(() => null);
+      await refreshItems();
+      return res?.status === 'ok';
     }
     return false;
   }, [refreshItems]);
