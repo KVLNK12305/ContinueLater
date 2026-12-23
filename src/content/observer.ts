@@ -31,7 +31,9 @@ export class PageObserver {
   private idleTimeoutMs = 5 * 60 * 1000; // 5 minutes
 
   // Active engagement variables
-  private activeTimeMs = 0;
+  private activeTimeMs = 0; // since last autosave
+  private activeSeconds = 0; // whole session
+  private videos: HTMLVideoElement[] = [];
   private activeTimeInterval: any = null;
   private onAutosaveCallbacks: Array<() => void> = [];
 
@@ -61,6 +63,15 @@ export class PageObserver {
     };
   }
 
+  /** Seconds the page was visible and the user was interacting or watching a playing video. */
+  public getActiveSeconds(): number {
+    return this.activeSeconds;
+  }
+
+  private isMediaPlaying(): boolean {
+    return this.videos.some((v) => v.isConnected && !v.paused && !v.ended);
+  }
+
   public getState(): ObserverState {
     return { ...this.state };
   }
@@ -83,9 +94,10 @@ export class PageObserver {
   private startActiveTimeTracking(): void {
     if (this.activeTimeInterval) clearInterval(this.activeTimeInterval);
     this.activeTimeInterval = setInterval(() => {
-      // User is active if not idle and the page is currently visible
+      // Active = page visible AND (recent input OR a video is playing; watching needs no mouse movement)
       const isVisible = typeof document !== 'undefined' ? document.visibilityState === 'visible' : true;
-      if (!this.state.isIdle && isVisible) {
+      if (isVisible && (!this.state.isIdle || this.isMediaPlaying())) {
+        this.activeSeconds += 1;
         this.activeTimeMs += 1000;
         if (this.activeTimeMs >= 20000) { // 20s threshold for autosave
           this.activeTimeMs = 0;
@@ -180,6 +192,7 @@ export class PageObserver {
       videos.forEach((video) => {
         if (this.observedVideos.has(video)) return;
         this.observedVideos.add(video);
+        this.videos.push(video);
 
         const updateVideoState = () => {
           this.state.currentTime = video.currentTime || 0;
@@ -251,6 +264,7 @@ export class PageObserver {
       element.removeEventListener(event, fn);
     });
     this.videoListeners = [];
+    this.videos = [];
     if (this.idleTimer) clearTimeout(this.idleTimer);
     if (this.activeTimeInterval) {
       clearInterval(this.activeTimeInterval);

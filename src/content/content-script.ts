@@ -1,5 +1,9 @@
 import { getParserForUrl } from '../parsers/registry';
-import { PageObserver } from './observer';
+import { PageObserver, ObserverState } from './observer';
+import { watchUrlChanges } from './navigation';
+import { pinToPreviousPage } from './snapshot';
+import { canonicalUrl } from '../utils/url';
+import { ExtractedLearningData } from '../parsers/types';
 import { generateId } from '../utils/id';
 import { SettingsStore } from '../storage/settings-store';
 import { DEFAULT_SETTINGS, UserSettings } from '../types/settings';
@@ -9,9 +13,15 @@ import { DEFAULT_SETTINGS, UserSettings } from '../types/settings';
   (window as any).__continueLaterInitialized = true;
 
   let currentUrl = window.location.href;
+  // Identity of the page this session belongs to (ignores #hash, &t=, tracking params).
+  let currentKey = canonicalUrl(currentUrl);
+  // Last observer state and parse taken while currentUrl was still the page on screen.
+  let lastState: ObserverState | null = null;
+  let lastParsed: ExtractedLearningData | null = null;
+  // False between sessions, while the next page's observer is being set up.
+  let sessionReady = false;
   let parser = getParserForUrl(currentUrl);
   let sessionId = generateId();
-  let startTime = Date.now();
   let observer = new PageObserver();
   let cachedSettings: UserSettings = DEFAULT_SETTINGS;
 
@@ -272,6 +282,8 @@ import { DEFAULT_SETTINGS, UserSettings } from '../types/settings';
     }
   }
 
+  const isStillOnSessionPage = () => canonicalUrl(window.location.href) === currentKey;
+
   function sendProgressToBackground(isFinal = false, isManual = false) {
     try {
       // Skip automatic capture of generic/search pages unless user explicitly opted in
@@ -279,9 +291,17 @@ import { DEFAULT_SETTINGS, UserSettings } from '../types/settings';
         return null;
       }
 
-      const state = observer.getState();
-      const timeSpent = Math.round((Date.now() - startTime) / 1000);
-      const extracted = parser.parse(document, currentUrl, {
+      if (!sessionReady) return null;
+
+      // If the URL already moved on, the DOM belongs to the next page: report the
+      // session page from what was recorded before the change, or not at all.
+      const pageChanged = !isStillOnSessionPage();
+      if (pageChanged && (!lastParsed || !lastState)) return null;
+      const state = pageChanged ? lastState! : observer.getState();
+
+      // Active seconds, not wall-clock: a tab left open in the background is not learning.
+      const timeSpent = observer.getActiveSeconds();
+      let extracted = parser.parse(document, currentUrl, {
         scrollPercent: state.scrollPercent,
         currentTime: state.currentTime,
         duration: state.duration,
@@ -289,6 +309,13 @@ import { DEFAULT_SETTINGS, UserSettings } from '../types/settings';
         totalPages: state.totalPages,
         timeSpent
       });
+
+      if (pageChanged) {
+        extracted = pinToPreviousPage(extracted, lastParsed!);
+      } else {
+        lastParsed = extracted;
+        lastState = state;
+      }
 
       if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
         chrome.runtime.sendMessage({
@@ -310,13 +337,26 @@ import { DEFAULT_SETTINGS, UserSettings } from '../types/settings';
   }
 
   async function startSession() {
-    cachedSettings = await SettingsStore.get().catch(() => DEFAULT_SETTINGS);
+    // Reset synchronously so nothing can report the new URL with the old page's state.
+    sessionReady = false;
+    observer.stop();
     parser = getParserForUrl(currentUrl);
     sessionId = generateId();
-    startTime = Date.now();
-    observer.stop();
+    lastState = null;
+    lastParsed = null;
+    const urlAtStart = currentUrl;
+
+    cachedSettings = await SettingsStore.get().catch(() => DEFAULT_SETTINGS);
+    // A newer navigation started its own session while we were waiting.
+    if (currentUrl !== urlAtStart && canonicalUrl(currentUrl) !== canonicalUrl(urlAtStart)) return;
+
     observer = new PageObserver(cachedSettings.idleTimeoutMinutes || 5);
+    observer.subscribe((state) => {
+      // Ignore events from the next page (e.g. a reused <video> restarting at 0:00).
+      if (isStillOnSessionPage()) lastState = state;
+    });
     observer.start();
+    sessionReady = true;
 
     setTimeout(() => sendProgressToBackground(false), 1200);
 
@@ -334,43 +374,45 @@ import { DEFAULT_SETTINGS, UserSettings } from '../types/settings';
 
   // Handle SPA URL change (e.g. YouTube next video, GitHub tab change, Substack)
   function handleUrlChange() {
-    if (window.location.href !== currentUrl) {
-      teardownSession(true);
-      currentUrl = window.location.href;
-      startSession();
+    const href = window.location.href;
+    if (href === currentUrl) return;
+    if (canonicalUrl(href) === currentKey) {
+      // Same content (hash, &t=, or tracking params changed): keep the session.
+      currentUrl = href;
+      return;
     }
+    teardownSession(true);
+    currentUrl = href;
+    currentKey = canonicalUrl(href);
+    startSession();
   }
 
-  // SPA navigation observation
-  window.addEventListener('popstate', handleUrlChange);
-
-  try {
-    const origPushState = history.pushState;
-    history.pushState = function (...args) {
-      origPushState.apply(this, args);
-      setTimeout(handleUrlChange, 150);
-    };
-
-    const origReplaceState = history.replaceState;
-    history.replaceState = function (...args) {
-      origReplaceState.apply(this, args);
-      setTimeout(handleUrlChange, 150);
-    };
-  } catch {
-    // In restricted sandbox environments where history prototype cannot be hooked,
-    // setInterval fallback below ensures SPA navigation is still tracked.
-  }
-
-  setInterval(handleUrlChange, 2000);
+  watchUrlChanges({
+    onCheck: handleUrlChange,
+    // YouTube announces navigation before swapping the DOM: save the outgoing video now.
+    onBeforeChange: () => {
+      if (isStillOnSessionPage()) sendProgressToBackground(false);
+    }
+  });
 
   // Listen to manual capture requests from Popup or Context Menu
   if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
     chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+      if (msg.type === 'URL_CHANGED') {
+        handleUrlChange();
+        return;
+      }
       if (msg.type === 'MANUAL_CAPTURE_REQUEST') {
+        handleUrlChange();
         const extracted = sendProgressToBackground(false, true);
-        sendResponse({ status: 'ok', data: extracted });
-        showContinuityPill(extracted?.completionPercent || 0);
-        return true;
+        if (!extracted) {
+          // Let the background fall back to its own snapshot of the page.
+          sendResponse({ status: 'unavailable' });
+          return;
+        }
+        sendResponse({ status: 'ok' });
+        showContinuityPill(extracted.completionPercent || 0);
+        return;
       }
     });
   }
@@ -383,7 +425,9 @@ import { DEFAULT_SETTINGS, UserSettings } from '../types/settings';
   });
 
   if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
-    chrome.storage.onChanged.addListener(() => {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      // Items and stats change every few seconds; only a settings change matters here.
+      if (area !== 'local' || !(SettingsStore.KEY in changes)) return;
       SettingsStore.get().then((s) => {
         cachedSettings = s;
       }).catch(() => {});

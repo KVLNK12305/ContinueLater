@@ -3,6 +3,8 @@ import { UserSettings, DEFAULT_SETTINGS } from '../types/settings';
 const SETTINGS_KEY = 'continue_later_settings';
 
 export class SettingsStore {
+  static readonly KEY = SETTINGS_KEY;
+
   static async get(): Promise<UserSettings> {
     if (typeof chrome !== 'undefined' && chrome.storage?.local) {
       return new Promise((resolve) => {
