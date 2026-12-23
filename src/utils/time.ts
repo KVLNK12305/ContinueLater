@@ -9,22 +9,20 @@ export function formatRemainingTime(minutes: number): string {
   return `${hours}h ${remMinutes}m remaining`;
 }
 
-export function formatRelativeDate(timestamp: number): string {
+/**
+ * Day group for a timestamp, relative to `now`: Today, Yesterday, a weekday
+ * name within the last week, then "Earlier this month", then month and year.
+ */
+export function formatRelativeDate(timestamp: number, now = new Date()): string {
   const date = new Date(timestamp);
-  const now = new Date();
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOfDay(now) - startOfDay(date)) / 86400000);
 
-  const isToday = date.toDateString() === now.toDateString();
-  if (isToday) return 'Today';
-
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
-
-  const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 3600 * 24));
-  if (diffDays < 7) return 'Last Week';
-  if (diffDays < 30) return 'Last Month';
-
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return date.toLocaleDateString(undefined, { weekday: 'long' });
+  if (date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()) return 'Earlier this month';
+  return date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 }
 
 export function calculateScheduleTimestamp(option: ScheduleOption, customDate?: Date): number | undefined {

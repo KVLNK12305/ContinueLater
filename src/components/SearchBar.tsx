@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { forwardRef } from 'react';
 import { Search, X } from 'lucide-react';
 
 interface SearchBarProps {
@@ -7,57 +7,30 @@ interface SearchBarProps {
   placeholder?: string;
 }
 
-export const SearchBar: React.FC<SearchBarProps> = ({
-  value,
-  onChange,
-  placeholder = 'Search by title, author, topic...'
-}) => {
-  return (
-    <div
-      style={{
-        position: 'relative',
-        display: 'flex',
-        alignItems: 'center',
-        width: '100%',
-        marginTop: '4px'
+export const SearchBar = forwardRef<HTMLInputElement, SearchBarProps>(({ value, onChange, placeholder = 'Search' }, ref) => (
+  <div className="search" role="search">
+    <Search size={16} strokeWidth={1.5} className="search-icon" aria-hidden="true" />
+    <input
+      ref={ref}
+      type="search"
+      className="input"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && value) {
+          e.preventDefault();
+          onChange('');
+        }
       }}
-    >
-      <Search
-        size={16}
-        style={{
-          position: 'absolute',
-          left: '14px',
-          color: value ? 'var(--nm-accent)' : 'var(--nm-text-secondary)',
-          zIndex: 1,
-          transition: 'color 0.3s ease'
-        }}
-      />
-      <input
-        type="text"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="nm-input"
-        style={{
-          width: '100%',
-          padding: '12px 36px 12px 40px',
-          fontSize: '13px'
-        }}
-      />
-      {value && (
-        <button
-          onClick={() => onChange('')}
-          className="nm-btn-icon"
-          style={{
-            position: 'absolute',
-            right: '8px',
-            width: '28px',
-            height: '28px'
-          }}
-        >
-          <X size={14} />
-        </button>
-      )}
-    </div>
-  );
-};
+      placeholder={placeholder}
+      aria-label="Search the queue"
+    />
+    {value && (
+      <button type="button" className="icon-btn search-clear" onClick={() => onChange('')} aria-label="Clear search">
+        <X size={14} strokeWidth={1.5} />
+      </button>
+    )}
+  </div>
+));
+
+SearchBar.displayName = 'SearchBar';

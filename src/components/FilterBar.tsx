@@ -1,6 +1,17 @@
 import React from 'react';
 import { FilterCategory } from '../types/filters';
-import { Zap, Tv, BookOpen, Code, Search, Mail, GitBranch, FileText, File } from 'lucide-react';
+
+const CATEGORIES: { key: FilterCategory; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'watching', label: 'Watching' },
+  { key: 'reading', label: 'Reading' },
+  { key: 'articles', label: 'Articles' },
+  { key: 'coding', label: 'Coding' },
+  { key: 'github', label: 'GitHub' },
+  { key: 'research', label: 'Research' },
+  { key: 'newsletters', label: 'Newsletters' },
+  { key: 'pdf', label: 'PDFs' }
+];
 
 interface FilterBarProps {
   activeCategory: FilterCategory;
@@ -8,66 +19,25 @@ interface FilterBarProps {
   counts: Record<string, number>;
 }
 
-export const FilterBar: React.FC<FilterBarProps> = ({
-  activeCategory,
-  onSelectCategory,
-  counts
-}) => {
-  const categories: { key: FilterCategory; label: string; icon: React.ReactNode }[] = [
-    { key: 'all', label: 'All', icon: <Zap size={12} /> },
-    { key: 'watching', label: 'Watching', icon: <Tv size={12} /> },
-    { key: 'reading', label: 'Reading', icon: <BookOpen size={12} /> },
-    { key: 'coding', label: 'Coding', icon: <Code size={12} /> },
-    { key: 'research', label: 'Research', icon: <Search size={12} /> },
-    { key: 'newsletters', label: 'Newsletters', icon: <Mail size={12} /> },
-    { key: 'github', label: 'GitHub', icon: <GitBranch size={12} /> },
-    { key: 'articles', label: 'Articles', icon: <FileText size={12} /> },
-    { key: 'pdf', label: 'PDFs', icon: <File size={12} /> }
-  ];
+/** Only categories that have something in them are shown, plus the active one. */
+export const FilterBar: React.FC<FilterBarProps> = ({ activeCategory, onSelectCategory, counts }) => {
+  const visible = CATEGORIES.filter((c) => c.key === 'all' || c.key === activeCategory || (counts[c.key] || 0) > 0);
+  if (visible.length <= 2 && activeCategory === 'all') return null;
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        gap: '8px',
-        overflowX: 'auto',
-        padding: '6px 4px',
-        scrollbarWidth: 'none',
-        msOverflowStyle: 'none'
-      }}
-    >
-      {categories.map((cat) => {
-        const count = counts[cat.key] || 0;
-        const isActive = activeCategory === cat.key;
-
-        return (
-          <button
-            key={cat.key}
-            onClick={() => onSelectCategory(cat.key)}
-            className={`nm-chip ${isActive ? 'nm-chip-active' : ''}`}
-            style={{ padding: '6px 14px' }}
-          >
-            {cat.icon}
-            <span>{cat.label}</span>
-            {count > 0 && (
-              <span
-                style={{
-                  fontSize: '10px',
-                  fontWeight: 800,
-                  padding: '1px 6px',
-                  borderRadius: '10px',
-                  background: isActive ? 'var(--nm-accent-soft)' : 'var(--nm-shadow-dark)',
-                  color: isActive ? 'var(--nm-on-accent-soft, #ffffff)' : 'var(--nm-text-primary)',
-                  marginLeft: '4px',
-                  transition: 'background-color 0.2s ease'
-                }}
-              >
-                {count}
-              </span>
-            )}
-          </button>
-        );
-      })}
+    <div className="chips" role="group" aria-label="Filter by kind">
+      {visible.map((cat) => (
+        <button
+          key={cat.key}
+          type="button"
+          className="chip"
+          aria-pressed={activeCategory === cat.key}
+          onClick={() => onSelectCategory(cat.key)}
+        >
+          {cat.label}
+          <span className="chip-count">{counts[cat.key] || 0}</span>
+        </button>
+      ))}
     </div>
   );
 };

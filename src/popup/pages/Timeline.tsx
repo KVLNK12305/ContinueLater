@@ -1,128 +1,83 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useLearningItems } from '../../hooks/useLearningItems';
-import { formatRelativeDate, formatRemainingTime } from '../../utils/time';
-import { ProgressRing } from '../../components/ProgressRing';
+import { useItemActions } from '../../hooks/useItemActions';
+import { formatRelativeDate } from '../../utils/time';
+import { plural, reminderLabel } from '../../utils/format';
 import { LearningObject } from '../../types/learning-object';
-import { Play, Trash2, Calendar, Clock } from 'lucide-react';
 import { EmptyState } from '../../components/EmptyState';
+import { ItemRow, onListKeyDown } from '../../components/ItemRow';
+import { ScheduleModal } from '../../components/ScheduleModal';
+import { useToast } from '../../components/Toast';
 
 export const Timeline: React.FC = () => {
-  const { items, loading, resumeItem, deleteItem } = useLearningItems();
+  const api = useLearningItems();
+  const { items, loading, refreshItems } = api;
+  const actions = useItemActions(api);
+  const toast = useToast();
+  const [reminderFor, setReminderFor] = useState<LearningObject | null>(null);
 
-  // Group items by relative date
-  const groupedTimeline = useMemo(() => {
-    const groups: Map<string, LearningObject[]> = new Map();
-
-    items.forEach((item) => {
-      const groupKey = formatRelativeDate(item.lastSeen);
-      const existing = groups.get(groupKey) || [];
-      existing.push(item);
-      groups.set(groupKey, existing);
-    });
-
-    return Array.from(groups.entries());
+  const groups = useMemo(() => {
+    const map = new Map<string, LearningObject[]>();
+    const sorted = [...items].sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+    for (const item of sorted) {
+      const key = formatRelativeDate(item.lastSeen);
+      map.set(key, [...(map.get(key) || []), item]);
+    }
+    return [...map.entries()];
   }, [items]);
 
+  const done = items.filter((i) => i.status === 'completed').length;
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '10px' }}>
-      <div style={{ padding: '0 4px' }}>
-        <h2 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--nm-text-primary)' }}>
-          Learning Timeline
-        </h2>
-        <p style={{ fontSize: '11px', color: 'var(--nm-text-secondary)', fontStyle: 'italic', marginTop: '2px' }}>
-          Chronological history of your learning sessions
-        </p>
-      </div>
+    <div className="page enter">
+      <header className="page-head">
+        <div>
+          <h1 className="page-title">History</h1>
+          <p className="page-sub">
+            Everything you opened, newest first{items.length > 0 && ` · ${plural(items.length, 'item')}, ${done} done`}
+          </p>
+        </div>
+      </header>
 
-      <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px', paddingRight: '4px' }}>
+      <div className="page-scroll" onKeyDown={onListKeyDown}>
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '24px', fontSize: '12px', color: 'var(--nm-text-secondary)', fontStyle: 'italic' }}>Painting timeline...</div>
-        ) : groupedTimeline.length > 0 ? (
-          groupedTimeline.map(([groupTitle, groupItems]) => (
-            <div key={groupTitle} className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <div
-                className="nm-chip"
-                style={{
-                  fontSize: '10px',
-                  fontWeight: 700,
-                  color: 'var(--nm-accent)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.5px',
-                  padding: '4px 12px',
-                  alignSelf: 'flex-start',
-                  boxShadow: '2px 2px 4px var(--nm-shadow-dark), -2px -2px 4px var(--nm-shadow-light)',
-                  border: '1px solid rgba(255, 255, 255, 0.05)'
-                }}
-              >
-                <Calendar size={11} style={{ marginRight: '4px' }} /> {groupTitle}
-              </div>
-
-              {groupItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="nm-card nm-card-interactive"
-                  style={{
-                    padding: '12px 14px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '12px'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: 1 }}>
-                    <ProgressRing progress={item.completionPercent} showText size={36} />
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <h4
-                        style={{
-                          fontSize: '13px',
-                          fontWeight: 700,
-                          color: 'var(--nm-text-primary)',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis'
-                        }}
-                      >
-                        {item.title}
-                      </h4>
-                      <p style={{ fontSize: '10px', color: 'var(--nm-text-secondary)', fontWeight: 500, marginTop: '2px' }}>
-                        {item.source.toUpperCase()} · <span style={{ color: 'var(--nm-accent)' }}>{formatRemainingTime(item.estimatedRemainingMinutes)}</span>
-                      </p>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <button
-                      onClick={() => deleteItem(item.id)}
-                      title="Delete"
-                      className="nm-btn-icon"
-                      style={{ width: '28px', height: '28px', color: 'var(--nm-danger)' }}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                    <button
-                      onClick={() => resumeItem(item)}
-                      className="nm-btn nm-btn-primary"
-                      style={{
-                        padding: '6px 12px',
-                        fontSize: '11px',
-                        fontWeight: 700
-                      }}
-                    >
-                      <Play size={9} fill="currentColor" /> Resume
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ))
-        ) : (
+          <p className="status-line">Loading</p>
+        ) : groups.length === 0 ? (
           <EmptyState
-            icon={<Clock size={28} color="var(--nm-text-secondary)" />}
-            title="No timeline history yet"
-            description="Start browsing learning content on supported sites to populate your timeline."
+            title="No history yet"
+            description="Videos, articles and repos you spend time on show up here by day, including the ones you finished."
           />
+        ) : (
+          <div className="stack">
+            {groups.map(([title, groupItems]) => (
+              <section key={title} aria-label={title}>
+                <h2 className="section-label">
+                  <span>{title}</span>
+                  <span className="mono">{groupItems.length}</span>
+                </h2>
+                <ul className="list">
+                  {groupItems.map((item) => (
+                    <ItemRow key={item.id} item={item} actions={actions} onRemind={setReminderFor} showStatus />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         )}
       </div>
+
+      {reminderFor && (
+        <ScheduleModal
+          itemId={reminderFor.id}
+          itemTitle={reminderFor.title}
+          hasReminder={reminderFor.status === 'snoozed' && !!reminderFor.scheduledTime}
+          onClose={() => setReminderFor(null)}
+          onScheduled={(at) => {
+            refreshItems();
+            toast({ message: at ? `Reminder set for ${reminderLabel(at)}` : 'Reminder removed' });
+          }}
+        />
+      )}
     </div>
   );
 };

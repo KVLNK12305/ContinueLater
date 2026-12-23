@@ -2,6 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useSettings } from '../../hooks/useSettings';
 import { LearningStore } from '../../storage/learning-store';
 import { sendCommand } from '../../utils/commands-client';
+import { generateMarkdownDigest } from '../../utils/resume';
+import { Download, Upload, ShieldAlert, FileText, Trash2 } from 'lucide-react';
+import { useToast } from '../../components/Toast';
+import { ScheduleOption } from '../../types/enums';
+import { UserSettings } from '../../types/settings';
 
 function downloadFile(contents: string, type: string, filename: string) {
   const url = URL.createObjectURL(new Blob([contents], { type }));
@@ -12,11 +17,10 @@ function downloadFile(contents: string, type: string, filename: string) {
   // Give the download a moment to start before releasing the blob.
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
-import { generateMarkdownDigest } from '../../utils/resume';
-import { Sun, Download, Upload, Keyboard, ShieldAlert, Settings, Archive, FileText, Trash2, Moon } from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
   const { settings, updateSettings } = useSettings();
+  const toast = useToast();
   const [storageUsage, setStorageUsage] = useState({ bytes: 0, percent: 0 });
   const [shortcut, setShortcut] = useState('Ctrl+Shift+L');
 
@@ -86,14 +90,13 @@ export const SettingsPage: React.FC = () => {
         const data = JSON.parse(evt.target?.result as string);
         const res = await sendCommand({ type: 'IMPORT_ITEMS', items: data?.items });
         if (!res.ok) {
-          alert(`Import failed: ${res.error}`);
+          toast({ message: `Import failed: ${res.error}` });
           return;
         }
-        const skipped = res.skipped ? ` ${res.skipped} invalid entries were skipped.` : '';
-        alert(`Imported ${res.imported} sessions.${skipped}`);
-        window.location.reload();
+        const skipped = res.skipped ? `, ${res.skipped} skipped` : '';
+        toast({ message: `Imported ${res.imported === 1 ? '1 item' : `${res.imported} items`}${skipped}` });
       } catch {
-        alert('Failed to parse backup JSON file.');
+        toast({ message: "That file isn't a ContinueLater backup" });
       } finally {
         e.target.value = '';
       }
@@ -102,7 +105,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   const handleExportAndClear = async () => {
-    const confirmClear = confirm('This will export a backup of all sessions and completely clear your storage. Do you want to proceed?');
+    const confirmClear = confirm('Download a backup of everything, then delete all items from this browser?');
     if (!confirmClear) return;
 
     // 1. Export
@@ -121,11 +124,11 @@ export const SettingsPage: React.FC = () => {
     // 2. Clear
     const res = await sendCommand({ type: 'CLEAR_ALL_ITEMS' });
     if (!res.ok) {
-      alert(`Could not clear storage: ${res.error}`);
+      toast({ message: `Could not clear: ${res.error}` });
       return;
     }
-    alert('Data exported and local storage cleared successfully.');
-    window.location.reload();
+    toast({ message: 'Backup downloaded and items cleared' });
+    loadStats();
   };
 
   const handleToggleCaptureAny = async (checked: boolean) => {
@@ -140,7 +143,7 @@ export const SettingsPage: React.FC = () => {
             // Send runtime message to background script to register content script immediately
             chrome.runtime.sendMessage({ type: 'REFRESH_DYNAMIC_SCRIPTS' }).catch(() => {});
           } else {
-            alert('Host permissions denied. Cannot enable site-wide capture.');
+            toast({ message: 'Access to all sites was not granted' });
           }
         } catch (err) {
           console.error(err);
@@ -167,328 +170,198 @@ export const SettingsPage: React.FC = () => {
     if (typeof chrome !== 'undefined' && chrome.tabs) {
       chrome.tabs.create({ url: isFirefox ? 'about:addons' : 'chrome://extensions/shortcuts' });
     } else {
-      alert(isFirefox ? 'Open about:addons directly in your browser.' : 'Open chrome://extensions/shortcuts directly in your browser.');
+      toast({ message: isFirefox ? 'Open about:addons to change it' : 'Open chrome://extensions/shortcuts to change it' });
     }
   };
 
+  const switchRow = (label: string, hint: string | null, checked: boolean, onChange: (v: boolean) => void) => (
+    <label className="dl-row">
+      <span>
+        <span className="dl-label">{label}</span>
+        {hint && <span className="dl-hint">{hint}</span>}
+      </span>
+      <input type="checkbox" role="switch" className="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+
+  const threshold = (key: keyof typeof settings.thresholds, label: string, fallback: number) => (
+    <div>
+      <label className="field-label" htmlFor={`th-${key}`}>{label}</label>
+      <input
+        id={`th-${key}`}
+        type="number"
+        min={50}
+        max={100}
+        className="input num"
+        value={settings.thresholds[key]}
+        onChange={(e) => {
+          const v = Math.min(100, Math.max(50, parseInt(e.target.value, 10) || fallback));
+          updateSettings({ thresholds: { ...settings.thresholds, [key]: v } });
+        }}
+      />
+    </div>
+  );
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '14px', overflowY: 'auto', paddingRight: '4px' }}>
-      <div style={{ padding: '0 4px' }}>
-        <h2 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--nm-text-primary)' }}>
-          Preferences
-        </h2>
-        <p style={{ fontSize: '11px', color: 'var(--nm-text-secondary)', fontStyle: 'italic', marginTop: '2px' }}>
-          Configure smart reminders, themes, and thresholds
-        </p>
-      </div>
-
-      {/* Storage Quota Warning Banner */}
-      {storageUsage.percent >= 80 && (
-        <div 
-          style={{ 
-            padding: '12px 14px', 
-            borderRadius: 'var(--nm-radius-sm)', 
-            backgroundColor: 'var(--nm-bg)',
-            boxShadow: 'inset 3px 3px 6px var(--nm-shadow-dark), inset -3px -3px 6px var(--nm-shadow-light)',
-            border: '1.5px solid var(--nm-danger)',
-            color: 'var(--nm-danger)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontSize: '11px',
-            fontWeight: 700
-          }}
-        >
-          <ShieldAlert size={16} />
-          <span>Storage Warning: local space is {storageUsage.percent}% full ({Math.round(storageUsage.bytes / 1024)} KB used). Perform an "Export & Clear".</span>
+    <div className="page enter">
+      <header className="page-head">
+        <div>
+          <h1 className="page-title">Settings</h1>
+          <p className="page-sub">Stored on this device only</p>
         </div>
-      )}
+      </header>
 
-      {/* Theme Selection */}
-      <div className="nm-card" style={sectionStyle}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <h3 style={sectionTitleStyle}>
-            <Sun size={14} color="var(--nm-accent)" /> Theme & Aesthetics
-          </h3>
-          <span style={{ fontSize: '10px', color: 'var(--nm-text-secondary)', display: 'flex', alignItems: 'center', gap: '3px' }}>
-            <Moon size={10} /> Pixel Dark
-          </span>
-        </div>
-        <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
-          {(['retro', 'light', 'dark', 'system'] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => updateSettings({ theme: t })}
-              className={`nm-chip ${settings.theme === t ? 'nm-chip-active' : ''}`}
-              style={{
-                flex: 1,
-                padding: '6px 4px',
-                fontSize: '11px',
-                justifyContent: 'center',
-                textTransform: 'capitalize'
-              }}
-            >
-              {t === 'dark' ? 'Pixel Dark' : t}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Default Schedule */}
-      <div className="nm-card" style={sectionStyle}>
-        <h3 style={sectionTitleStyle}>Default Reminder Schedule</h3>
-        <select
-          value={settings.defaultReminderSchedule}
-          onChange={(e) => updateSettings({ defaultReminderSchedule: e.target.value as any })}
-          className="nm-input"
-          style={inputStyle}
-        >
-          <option value="tomorrow">Tomorrow (Same time)</option>
-          <option value="after_lunch">After Lunch (2:00 PM)</option>
-          <option value="this_evening">This Evening (7:00 PM)</option>
-          <option value="weekend">This Weekend (Saturday)</option>
-          <option value="next_monday">Next Monday (9:00 AM)</option>
-          <option value="never">Never</option>
-        </select>
-      </div>
-
-      {/* Capture Behavior Settings */}
-      <div className="nm-card" style={sectionStyle}>
-        <h3 style={sectionTitleStyle}>
-          <Settings size={14} color="var(--nm-accent)" /> Capture & Reminders
-        </h3>
-        <label 
-          style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'space-between', 
-            cursor: 'pointer', 
-            fontSize: '12px',
-            color: 'var(--nm-text-primary)',
-            padding: '4px 0'
-          }}
-        >
-          <span>Capture learning on any website (opt-in)</span>
-          <input
-            type="checkbox"
-            checked={settings.captureOnAnySite || false}
-            onChange={(e) => handleToggleCaptureAny(e.target.checked)}
-            style={{ accentColor: 'var(--nm-accent)', width: '16px', height: '16px' }}
-          />
-        </label>
-        <label 
-          style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'space-between', 
-            cursor: 'pointer', 
-            fontSize: '12px',
-            color: 'var(--nm-text-primary)',
-            padding: '4px 0'
-          }}
-        >
-          <span>Enable reminder notifications</span>
-          <input
-            type="checkbox"
-            checked={settings.enableNotifications !== false}
-            onChange={(e) => updateSettings({ enableNotifications: e.target.checked })}
-            style={{ accentColor: 'var(--nm-accent)', width: '16px', height: '16px' }}
-          />
-        </label>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', paddingTop: '2px' }}>
-          <span style={{ fontSize: '11px', color: 'var(--nm-text-secondary)' }}>Idle pause timeout:</span>
-          <select
-            value={settings.idleTimeoutMinutes || 5}
-            onChange={(e) => updateSettings({ idleTimeoutMinutes: parseInt(e.target.value, 10) || 5 })}
-            className="nm-input"
-            style={{ padding: '6px 12px', fontSize: '12px', width: '120px' }}
-          >
-            <option value="3">3 Minutes</option>
-            <option value="5">5 Minutes</option>
-            <option value="10">10 Minutes</option>
-            <option value="15">15 Minutes</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Auto Archiving Config */}
-      <div className="nm-card" style={sectionStyle}>
-        <h3 style={sectionTitleStyle}>
-          <Archive size={14} color="var(--nm-accent)" /> Auto Archiving
-        </h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <label 
-            style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'space-between', 
-              cursor: 'pointer', 
-              fontSize: '12px',
-              color: 'var(--nm-text-primary)'
-            }}
-          >
-            <span>Enable auto-archiving of completed sessions</span>
-            <input
-              type="checkbox"
-              checked={settings.enableAutoArchive !== false}
-              onChange={(e) => updateSettings({ enableAutoArchive: e.target.checked })}
-              style={{ accentColor: 'var(--nm-accent)', width: '16px', height: '16px' }}
-            />
-          </label>
-          {settings.enableAutoArchive !== false && (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-              <span style={{ fontSize: '11px', color: 'var(--nm-text-secondary)' }}>Archive completion age:</span>
-              <select
-                value={settings.autoArchiveDays}
-                onChange={(e) => updateSettings({ autoArchiveDays: parseInt(e.target.value, 10) || 7 })}
-                className="nm-input"
-                style={{ padding: '6px 12px', fontSize: '12px', width: '120px' }}
-              >
-                <option value="1">1 Day</option>
-                <option value="3">3 Days</option>
-                <option value="7">7 Days</option>
-                <option value="14">14 Days</option>
-                <option value="30">30 Days</option>
-              </select>
+      <div className="page-scroll">
+        <div className="stack">
+          {storageUsage.percent >= 80 && (
+            <div className="banner" role="alert">
+              <ShieldAlert size={16} strokeWidth={1.5} />
+              <span>
+                Storage is {storageUsage.percent}% full ({Math.round(storageUsage.bytes / 1024)} KB). Export your data and clear it to keep tracking.
+              </span>
             </div>
           )}
-        </div>
-      </div>
 
-      {/* Completion Thresholds */}
-      <div className="nm-card" style={sectionStyle}>
-        <h3 style={sectionTitleStyle}>Completion Thresholds (%)</h3>
-        <p style={{ fontSize: '10px', color: 'var(--nm-text-secondary)', fontStyle: 'italic', marginBottom: '2px' }}>
-          Session completes once progress exceeds threshold:
-        </p>
+          <section aria-labelledby="set-look">
+            <div className="section-head"><h2 id="set-look" className="section-title">Appearance</h2></div>
+            <div className="seg" role="group" aria-labelledby="set-look">
+              {THEMES.map((t) => (
+                <button key={t.key} type="button" aria-pressed={settings.theme === t.key} onClick={() => updateSettings({ theme: t.key })}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </section>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', marginTop: '4px' }}>
-          <div>
-            <label style={labelStyle}>YouTube Video</label>
-            <input
-              type="number"
-              value={settings.thresholds.youtube}
-              onChange={(e) => updateSettings({ thresholds: { ...settings.thresholds, youtube: parseInt(e.target.value) || 90 } })}
-              className="nm-input"
-              style={inputStyle}
-            />
-          </div>
-          <div>
-            <label style={labelStyle}>Articles & Blogs</label>
-            <input
-              type="number"
-              value={settings.thresholds.article}
-              onChange={(e) => updateSettings({ thresholds: { ...settings.thresholds, article: parseInt(e.target.value) || 95 } })}
-              className="nm-input"
-              style={inputStyle}
-            />
-          </div>
-          <div>
-            <label style={labelStyle}>GitHub Repos</label>
-            <input
-              type="number"
-              value={settings.thresholds.github}
-              onChange={(e) => updateSettings({ thresholds: { ...settings.thresholds, github: parseInt(e.target.value) || 95 } })}
-              className="nm-input"
-              style={inputStyle}
-            />
-          </div>
-          <div>
-            <label style={labelStyle}>PDF Documents</label>
-            <input
-              type="number"
-              value={settings.thresholds.pdf}
-              onChange={(e) => updateSettings({ thresholds: { ...settings.thresholds, pdf: parseInt(e.target.value) || 95 } })}
-              className="nm-input"
-              style={inputStyle}
-            />
-          </div>
-        </div>
-      </div>
+          <section aria-labelledby="set-capture">
+            <div className="section-head"><h2 id="set-capture" className="section-title">Tracking and reminders</h2></div>
+            <div className="panel dl">
+              {switchRow('Track any website', 'Asks your browser for access to all sites', settings.captureOnAnySite || false, handleToggleCaptureAny)}
+              {switchRow('Reminder notifications', null, settings.enableNotifications !== false, (v) => updateSettings({ enableNotifications: v }))}
+              <div className="dl-row">
+                <label className="dl-label" htmlFor="set-idle">Pause after inactivity</label>
+                <select
+                  id="set-idle"
+                  className="select select-sm"
+                  value={settings.idleTimeoutMinutes || 5}
+                  onChange={(e) => updateSettings({ idleTimeoutMinutes: parseInt(e.target.value, 10) || 5 })}
+                >
+                  {[3, 5, 10, 15].map((m) => <option key={m} value={m}>{m} min</option>)}
+                </select>
+              </div>
+              <div className="dl-row">
+                <label className="dl-label" htmlFor="set-remind">Suggested reminder</label>
+                <select
+                  id="set-remind"
+                  className="select select-sm"
+                  value={settings.defaultReminderSchedule}
+                  onChange={(e) => updateSettings({ defaultReminderSchedule: e.target.value as ScheduleOption })}
+                >
+                  <option value="after_lunch">After lunch</option>
+                  <option value="this_evening">This evening</option>
+                  <option value="tomorrow">Tomorrow</option>
+                  <option value="weekend">This weekend</option>
+                  <option value="next_monday">Next Monday</option>
+                </select>
+              </div>
+            </div>
+          </section>
 
-      {/* Backup & Data */}
-      <div className="nm-card" style={sectionStyle}>
-        <h3 style={sectionTitleStyle}>Data Export & Import</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginTop: '6px' }}>
-          <button onClick={handleExport} className="nm-btn nm-btn-secondary" style={{ padding: '8px 4px', fontSize: '11px', whiteSpace: 'nowrap' }} title="JSON Backup">
-            <Download size={13} /> JSON
-          </button>
-          <button onClick={handleExportMarkdown} className="nm-btn nm-btn-secondary" style={{ padding: '8px 4px', fontSize: '11px', whiteSpace: 'nowrap' }} title="Markdown Digest">
-            <FileText size={13} /> Digest
-          </button>
-          <label className="nm-btn nm-btn-secondary" style={{ padding: '8px 4px', fontSize: '11px', whiteSpace: 'nowrap', cursor: 'pointer' }} title="Import Backup">
-            <Upload size={13} /> Import
-            <input type="file" accept=".json" onChange={handleImport} style={{ display: 'none' }} />
-          </label>
-        </div>
-        <button 
-          onClick={handleExportAndClear} 
-          className="nm-btn" 
-          style={{ 
-            marginTop: '8px', 
-            padding: '8px 12px', 
-            color: 'var(--nm-danger)', 
-            borderColor: 'var(--nm-danger)',
-            fontSize: '12px',
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px'
-          }}
-        >
-          <Trash2 size={13} /> Export & Clear All Storage
-        </button>
-      </div>
+          <section aria-labelledby="set-finish">
+            <div className="section-head"><h2 id="set-finish" className="section-title">Finishing</h2></div>
+            <div className="panel">
+              <div className="dl">
+                {switchRow('Archive finished items', 'Hides them from History', settings.enableAutoArchive !== false, (v) => updateSettings({ enableAutoArchive: v }))}
+                {settings.enableAutoArchive !== false && (
+                  <div className="dl-row">
+                    <label className="dl-label" htmlFor="set-archive">Archive after</label>
+                    <select
+                      id="set-archive"
+                      className="select select-sm"
+                      value={settings.autoArchiveDays}
+                      onChange={(e) => updateSettings({ autoArchiveDays: parseInt(e.target.value, 10) || 7 })}
+                    >
+                      {[1, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d === 1 ? '1 day' : `${d} days`}</option>)}
+                    </select>
+                  </div>
+                )}
+                <div className="dl-row">
+                  <span>
+                    <span className="dl-label">Counts as finished at</span>
+                    <span className="dl-hint">Percent watched or read</span>
+                  </span>
+                </div>
+              </div>
+              <div className="thresholds">
+                {threshold('youtube', 'Videos', 90)}
+                {threshold('article', 'Articles', 95)}
+                {threshold('github', 'GitHub', 95)}
+                {threshold('pdf', 'PDFs', 95)}
+              </div>
+            </div>
+          </section>
 
-      {/* Keyboard Shortcut Info */}
-      <div className="nm-card" style={sectionStyle}>
-        <h3 style={sectionTitleStyle}>
-          <Keyboard size={14} color="var(--nm-accent)" /> Keyboard Shortcut
-        </h3>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginTop: '4px' }}>
-          <p style={{ fontSize: '11px', color: 'var(--nm-text-secondary)', lineHeight: 1.4 }}>
-            Press <kbd className="nm-chip" style={{ padding: '2px 8px', fontSize: '9px', fontWeight: 800 }}>{shortcut}</kbd> to open dashboard instantly.
-          </p>
-          <button 
-            onClick={handleOpenShortcuts}
-            className="nm-btn nm-btn-secondary"
-            style={{ padding: '4px 10px', fontSize: '10px' }}
-          >
-            Configure
-          </button>
+          <section aria-labelledby="set-data">
+            <div className="section-head">
+              <h2 id="set-data" className="section-title">Your data</h2>
+              <span className="section-note mono">{Math.max(1, Math.round(storageUsage.bytes / 1024))} KB used</span>
+            </div>
+            <div className="panel panel-pad stack-sm">
+              <div className="btn-row">
+                <button type="button" className="btn" onClick={handleExport} title="Full backup as JSON">
+                  <Download size={14} strokeWidth={1.5} /> Backup
+                </button>
+                <button type="button" className="btn" onClick={handleExportMarkdown} title="Markdown digest">
+                  <FileText size={14} strokeWidth={1.5} /> Digest
+                </button>
+                <label className="btn" title="Restore from a JSON backup">
+                  <Upload size={14} strokeWidth={1.5} /> Import
+                  <input type="file" accept=".json,application/json" onChange={handleImport} className="sr-only" />
+                </label>
+              </div>
+              <button type="button" className="btn btn-block btn-danger" onClick={handleExportAndClear}>
+                <Trash2 size={14} strokeWidth={1.5} /> Back up and clear everything
+              </button>
+            </div>
+          </section>
+
+          <section aria-labelledby="set-keys">
+            <div className="section-head"><h2 id="set-keys" className="section-title">Keyboard</h2></div>
+            <div className="panel dl">
+              <div className="dl-row">
+                <span className="dl-label">Open ContinueLater</span>
+                <span className="key-group">
+                  <kbd className="kbd">{shortcut}</kbd>
+                  <button type="button" className="btn btn-sm btn-quiet" onClick={handleOpenShortcuts}>Change</button>
+                </span>
+              </div>
+              <div className="dl-row">
+                <span className="dl-label">Switch sections</span>
+                <span className="key-group"><kbd className="kbd">Ctrl</kbd><kbd className="kbd">1–5</kbd></span>
+              </div>
+              <div className="dl-row">
+                <span className="dl-label">Search the queue</span>
+                <kbd className="kbd">/</kbd>
+              </div>
+              <div className="dl-row">
+                <span className="dl-label">Move between items</span>
+                <span className="key-group"><kbd className="kbd">↑</kbd><kbd className="kbd">↓</kbd></span>
+              </div>
+              <div className="dl-row">
+                <span className="dl-label">Delete the focused item</span>
+                <kbd className="kbd">Del</kbd>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </div>
   );
 };
 
-const sectionStyle: React.CSSProperties = {
-  padding: '14px 12px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '6px'
-};
-
-const sectionTitleStyle: React.CSSProperties = {
-  fontSize: '13px',
-  fontWeight: 700,
-  color: 'var(--nm-text-primary)',
-  display: 'flex',
-  alignItems: 'center',
-  gap: '8px'
-};
-
-const labelStyle: React.CSSProperties = {
-  fontSize: '10px',
-  color: 'var(--nm-accent)',
-  fontWeight: 700,
-  display: 'block',
-  marginBottom: '4px'
-};
-
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '6px 12px',
-  fontSize: '12px'
-};
+const THEMES: { key: UserSettings['theme']; label: string }[] = [
+  { key: 'retro', label: 'Paper' },
+  { key: 'light', label: 'Light' },
+  { key: 'dark', label: 'Dark' },
+  { key: 'system', label: 'System' }
+];

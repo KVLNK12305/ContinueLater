@@ -14,13 +14,13 @@ export const ALL_PERKS: Perk[] = [
   },
   {
     id: 'perk_true_black',
-    name: 'Obsidian Black Mode',
-    description: 'Pure pitch-black OLED dark mode engineered for late-night deep focus and eye comfort.',
+    name: 'Night reading',
+    description: 'A warm near-black theme for reading late without glare.',
     icon: 'Moon',
     tierRequired: 'Initiate',
     minLevel: 1,
     minRating: 1000,
-    effect: 'Full #000000 OLED pure black palette available from day one',
+    effect: 'The dark theme is available from day one',
     category: 'aesthetic'
   },
   {

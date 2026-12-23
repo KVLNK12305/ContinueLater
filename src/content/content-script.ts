@@ -46,8 +46,10 @@ import { DEFAULT_SETTINGS, UserSettings } from '../types/settings';
     const existing = document.getElementById('continue-later-hud-pill');
     if (existing) existing.remove();
 
+    // Same palette as the popup's toast: warm ink, paper text, one ribbon-red action.
     const pill = document.createElement('div');
     pill.id = 'continue-later-hud-pill';
+    pill.setAttribute('role', 'status');
     pill.style.cssText = `
       position: fixed;
       bottom: 24px;
@@ -55,62 +57,50 @@ import { DEFAULT_SETTINGS, UserSettings } from '../types/settings';
       z-index: 2147483647;
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 8px 16px;
-      background: #1e2128;
-      color: #eef0f4;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-      font-size: 12px;
-      font-weight: 600;
-      border-radius: 9999px;
-      border: 1px solid rgba(162, 155, 254, 0.4);
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 0 12px rgba(108, 92, 231, 0.25);
+      gap: 8px;
+      padding: 4px 4px 4px 12px;
+      min-height: 40px;
+      background: #1f1b16;
+      color: #f7f4ee;
+      font: 500 12px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      letter-spacing: normal;
+      border-radius: 10px;
+      border: 1px solid rgba(247, 244, 238, 0.12);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
       cursor: default;
       user-select: none;
       opacity: 0;
-      transform: translateY(10px);
-      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      transform: translateY(6px);
+      transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     `;
 
-    const iconSpan = document.createElement('span');
-    iconSpan.style.display = 'flex';
-    iconSpan.style.alignItems = 'center';
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('width', '14');
-    svg.setAttribute('height', '14');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('stroke', '#a29bfe');
-    svg.setAttribute('stroke-width', '2.5');
-    svg.setAttribute('stroke-linecap', 'round');
-    svg.setAttribute('stroke-linejoin', 'round');
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', 'm19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z');
-    svg.appendChild(path);
-    iconSpan.appendChild(svg);
+    const button = (label: string, primary: boolean) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.style.cssText = `
+        all: unset;
+        box-sizing: border-box;
+        height: 32px;
+        padding: 0 10px;
+        border-radius: 6px;
+        font: 500 12px/32px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        cursor: pointer;
+        color: ${primary ? '#1a110c' : '#f0a07f'};
+        background: ${primary ? '#e2774f' : 'transparent'};
+      `;
+      b.onfocus = () => { b.style.outline = '2px solid #e2774f'; b.style.outlineOffset = '2px'; };
+      b.onblur = () => { b.style.outline = 'none'; };
+      return b;
+    };
 
     const textSpan = document.createElement('span');
-    textSpan.textContent = customText || (isPrompt ? `Resume from ${percent}%?` : `Resumed at ${percent}%`);
-
-    pill.appendChild(iconSpan);
+    textSpan.style.cssText = 'font-variant-numeric: tabular-nums; white-space: nowrap;';
+    textSpan.textContent = customText || (isPrompt ? `You stopped at ${percent}%` : `Back at ${percent}%`);
     pill.appendChild(textSpan);
 
     if (isPrompt && onConfirm) {
-      const resumeBtn = document.createElement('button');
-      resumeBtn.textContent = 'Resume';
-      resumeBtn.style.cssText = `
-        background: #6c5ce7;
-        color: #ffffff;
-        border: none;
-        border-radius: 9999px;
-        padding: 3px 10px;
-        font-size: 11px;
-        font-weight: 700;
-        cursor: pointer;
-        transition: opacity 0.2s;
-      `;
-      resumeBtn.onmouseenter = () => { resumeBtn.style.opacity = '0.9'; };
-      resumeBtn.onmouseleave = () => { resumeBtn.style.opacity = '1'; };
+      const resumeBtn = button('Resume', true);
       resumeBtn.onclick = (e) => {
         e.stopPropagation();
         onConfirm();
@@ -118,17 +108,7 @@ import { DEFAULT_SETTINGS, UserSettings } from '../types/settings';
       };
       pill.appendChild(resumeBtn);
     } else {
-      const topBtn = document.createElement('button');
-      topBtn.textContent = 'Top';
-      topBtn.style.cssText = `
-        background: rgba(255, 255, 255, 0.1);
-        color: #a29bfe;
-        border: none;
-        border-radius: 9999px;
-        padding: 2px 8px;
-        font-size: 11px;
-        cursor: pointer;
-      `;
+      const topBtn = button('Back to top', false);
       topBtn.onclick = (e) => {
         e.stopPropagation();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -137,16 +117,19 @@ import { DEFAULT_SETTINGS, UserSettings } from '../types/settings';
       pill.appendChild(topBtn);
     }
 
-    const closeBtn = document.createElement('button');
-    closeBtn.textContent = '✕';
-    closeBtn.style.cssText = `
-      background: none;
-      border: none;
-      color: rgba(255, 255, 255, 0.5);
-      cursor: pointer;
-      font-size: 11px;
-      padding: 0 4px;
-    `;
+    const closeBtn = button('', false);
+    closeBtn.setAttribute('aria-label', 'Dismiss');
+    closeBtn.style.color = 'rgba(247, 244, 238, 0.6)';
+    closeBtn.style.padding = '0 8px';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    for (const [k, v] of Object.entries({ width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-linecap': 'round' })) {
+      svg.setAttribute(k, v);
+    }
+    svg.style.cssText = 'display:block;margin-top:9px';
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M18 6 6 18M6 6l12 12');
+    svg.appendChild(path);
+    closeBtn.appendChild(svg);
     closeBtn.onclick = (e) => {
       e.stopPropagation();
       pill.remove();
@@ -166,8 +149,8 @@ import { DEFAULT_SETTINGS, UserSettings } from '../types/settings';
       setTimeout(() => {
         if (pill.parentNode) {
           pill.style.opacity = '0';
-          pill.style.transform = 'translateY(10px)';
-          setTimeout(() => pill.remove(), 300);
+          pill.style.transform = 'translateY(6px)';
+          setTimeout(() => pill.remove(), 200);
         }
       }, 4500);
     }
@@ -210,7 +193,7 @@ import { DEFAULT_SETTINGS, UserSettings } from '../types/settings';
       if (video && video.readyState >= 1) {
         video.currentTime = timestamp;
         video.play().catch(() => {});
-        showContinuityPill(0, false, undefined, `Resumed at ${formatTimestamp(timestamp)}`);
+        showContinuityPill(0, false, undefined, `Back at ${formatTimestamp(timestamp)}`);
         return;
       }
       if (attempts < 10) {

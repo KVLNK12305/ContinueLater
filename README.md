@@ -26,7 +26,7 @@ Traditional bookmarks and "read later" queues only save a URL — you lose conte
 - **Focus Planner & Stacks**: Filter your queue by how much time you have (`< 15 min`, `15–30 min`, `30+ min`), browse grouped source stacks, or copy a Notion/Obsidian-ready Markdown digest.
 - **Zero-Backend Reminders & Calendar**: Schedule browser notifications (`Tomorrow`, `After Lunch`, `This Evening`, custom time) or export sessions to Google Calendar / `mailto:` with zero API keys.
 - **Popup + Persistent Side Panel**: Use the compact `Ctrl+Shift+L` / `Cmd+Shift+L` popup or keep your queue open in Chrome's Side Panel / Firefox Sidebar.
-- **Progression & Pitch-Black Dark Mode**: Standardized XP levels, Elo-style Continuous Learning Rating, 12 achievements, unlockable gameplay perks (`Flow Surge`, `Streak Shield`), and WCAG AAA `#000000` OLED dark mode.
+- **Progression & themes**: Standardized XP levels, Elo-style Continuous Learning Rating, 12 achievements, unlockable gameplay perks (`Flow Surge`, `Streak Shield`), and Paper, Light and warm Dark themes, all contrast-tested to WCAG AA.
 
 ---
 
@@ -73,6 +73,7 @@ npm run dev            # Start Vite dev server
 npm test               # Run Vitest unit test suite
 npm run build:chrome   # Type-check & build Chrome bundle
 npm run build:firefox  # Type-check & build Firefox bundle
+npm run lint           # ESLint
 npm run lint:addon     # Validate Firefox dist/ with addons-linter
 npm run package        # Build & zip both Chrome and Firefox packages
 ```

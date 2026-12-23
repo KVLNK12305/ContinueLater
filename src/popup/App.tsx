@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { TabNav, TabView } from '../components/TabNav';
+import React, { useEffect, useState } from 'react';
+import { TABS, TabNav, TabView } from '../components/TabNav';
+import { ToastProvider } from '../components/Toast';
 import { Dashboard } from './pages/Dashboard';
 import { Timeline } from './pages/Timeline';
 import { Insights } from './pages/Insights';
@@ -10,36 +11,35 @@ import '../styles/global.css';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabView>('home');
-  const { settings } = useSettings();
+  // Loading settings applies the saved theme to <html>.
+  useSettings();
 
   useEffect(() => {
-    // Keyboard navigation within popup
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey) {
-        if (e.key === '1') setActiveTab('home');
-        if (e.key === '2') setActiveTab('timeline');
-        if (e.key === '3') setActiveTab('insights');
-        if (e.key === '4') setActiveTab('settings');
-        if (e.key === '5') setActiveTab('ai');
+    // Ctrl/Cmd + 1..5 switches sections, in the order of the tab bar.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      const index = Number(e.key) - 1;
+      if (Number.isInteger(index) && TABS[index]) {
+        e.preventDefault();
+        setActiveTab(TABS[index].key);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', background: 'var(--nm-bg)', color: 'var(--nm-text-primary)' }}>
-      {/* Scrollable View Area */}
-      <main style={{ flex: 1, padding: '12px 12px 6px 12px', overflow: 'hidden', position: 'relative' }}>
-        {activeTab === 'home' && <Dashboard />}
-        {activeTab === 'timeline' && <Timeline />}
-        {activeTab === 'insights' && <Insights />}
-        {activeTab === 'settings' && <SettingsPage />}
-        {activeTab === 'ai' && <AIPreview />}
-      </main>
-
-      {/* Navigation Bar */}
-      <TabNav activeTab={activeTab} onTabChange={setActiveTab} />
-    </div>
+    <ToastProvider>
+      <div className="app">
+        <main className="app-main" key={activeTab}>
+          {activeTab === 'home' && <Dashboard />}
+          {activeTab === 'timeline' && <Timeline />}
+          {activeTab === 'insights' && <Insights />}
+          {activeTab === 'ai' && <AIPreview />}
+          {activeTab === 'settings' && <SettingsPage />}
+        </main>
+        <TabNav activeTab={activeTab} onTabChange={setActiveTab} />
+      </div>
+    </ToastProvider>
   );
 };

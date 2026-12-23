@@ -1,203 +1,166 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { ScheduleOption } from '../types/enums';
 import { sendCommand } from '../utils/commands-client';
-import { Clock, X } from 'lucide-react';
+import { calculateScheduleTimestamp } from '../utils/time';
+import { reminderLabel } from '../utils/format';
 
 interface ScheduleModalProps {
   itemId: string;
   itemTitle: string;
+  hasReminder?: boolean;
+  initialOption?: ScheduleOption;
   onClose: () => void;
-  onScheduled: () => void;
+  onScheduled: (scheduledTime?: number) => void;
+}
+
+const OPTIONS: { key: Exclude<ScheduleOption, 'never'>; label: string }[] = [
+  { key: 'after_lunch', label: 'After lunch' },
+  { key: 'this_evening', label: 'This evening' },
+  { key: 'tomorrow', label: 'Tomorrow' },
+  { key: 'weekend', label: 'This weekend' },
+  { key: 'next_monday', label: 'Next Monday' },
+  { key: 'custom', label: 'Pick a time' }
+];
+
+/** datetime-local wants local time without seconds, e.g. 2026-12-23T16:05 */
+function toLocalInput(ts: number) {
+  const d = new Date(ts);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
 }
 
 export const ScheduleModal: React.FC<ScheduleModalProps> = ({
   itemId,
   itemTitle,
+  hasReminder = false,
+  initialOption = 'tomorrow',
   onClose,
   onScheduled
 }) => {
-  const [selectedOption, setSelectedOption] = useState<ScheduleOption>('tomorrow');
-  const [customDateTime, setCustomDateTime] = useState<string>('');
-  const [error, setError] = useState<string>('');
+  const [now] = useState(() => Date.now());
+  const presetTimes = useMemo(() => {
+    const out: Partial<Record<ScheduleOption, number>> = {};
+    for (const o of OPTIONS) if (o.key !== 'custom') out[o.key] = calculateScheduleTimestamp(o.key);
+    return out;
+  }, []);
+  // Presets that have already passed today (after lunch at 4 PM) are hidden.
+  const options = OPTIONS.filter((o) => o.key === 'custom' || (presetTimes[o.key] || 0) > now + 60_000);
+
+  const [selected, setSelected] = useState<ScheduleOption>(() =>
+    options.some((o) => o.key === initialOption) ? initialOption : 'tomorrow'
+  );
+  const [customDateTime, setCustomDateTime] = useState('');
+  const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
 
-  const needsCustomDate = selectedOption === 'custom' && !customDateTime;
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    dialogRef.current?.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.focus();
+    return () => previous?.focus?.();
+  }, []);
 
-  const handleSave = async () => {
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      onClose();
+      return;
+    }
+    if (e.key !== 'Tab' || !dialogRef.current) return;
+    // Keep focus inside the dialog.
+    const focusable = Array.from(
+      dialogRef.current.querySelectorAll<HTMLElement>('button:not(:disabled), input:checked, input:not([type="radio"])')
+    );
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+
+  const save = async (option: ScheduleOption) => {
     setError('');
     setSaving(true);
-    const customTime = selectedOption === 'custom' && customDateTime ? new Date(customDateTime).getTime() : undefined;
-    const res = await sendCommand({ type: 'SCHEDULE_REMINDER', id: itemId, option: selectedOption, customTime });
+    const customTime = option === 'custom' && customDateTime ? new Date(customDateTime).getTime() : undefined;
+    const res = await sendCommand({ type: 'SCHEDULE_REMINDER', id: itemId, option, customTime });
     setSaving(false);
     if (!res.ok) {
       setError(res.error);
       return;
     }
-    onScheduled();
+    onScheduled(res.scheduledTime);
     onClose();
   };
 
-  // datetime-local wants local time without seconds, e.g. 2026-12-23T16:05
-  const minLocal = (() => {
-    const d = new Date(Date.now() + 60 * 1000);
-    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-    return d.toISOString().slice(0, 16);
-  })();
-
-  const options: { key: ScheduleOption; label: string; sub: string }[] = [
-    { key: 'tomorrow', label: 'Tomorrow', sub: 'Same time tomorrow' },
-    { key: 'after_lunch', label: 'After Lunch', sub: 'Today at 2:00 PM' },
-    { key: 'this_evening', label: 'This Evening', sub: 'Today at 7:00 PM' },
-    { key: 'weekend', label: 'This Weekend', sub: 'Saturday at 10:00 AM' },
-    { key: 'next_monday', label: 'Next Monday', sub: 'Monday at 9:00 AM' },
-    { key: 'custom', label: 'Custom Date & Time', sub: 'Pick specific date & time' },
-    { key: 'never', label: 'Never', sub: 'No reminder' }
-  ];
+  const needsCustomDate = selected === 'custom' && !customDateTime;
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.4)',
-        zIndex: 1000,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '16px'
-      }}
-      onClick={onClose}
-    >
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
-        className="nm-card animate-fade-in"
-        style={{
-          width: '100%',
-          maxWidth: '360px',
-          display: 'flex',
-          flexDirection: 'column',
-          padding: 0,
-          overflow: 'hidden'
-        }}
-        onClick={(e) => e.stopPropagation()}
+        ref={dialogRef}
+        className="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onKeyDown={onKeyDown}
       >
-        {/* Header */}
-        <div
-          style={{
-            padding: '16px',
-            borderBottom: '1px solid var(--nm-shadow-dark)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: 'var(--nm-bg)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Clock size={20} color="var(--nm-accent)" />
-            <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--nm-text-primary)' }}>Schedule Reminder</h3>
+        <div className="dialog-head">
+          <div className="truncate">
+            <h2 id={titleId} className="dialog-title">Remind me</h2>
+            <p className="dialog-sub truncate" title={itemTitle}>{itemTitle}</p>
           </div>
-          <button onClick={onClose} className="nm-btn-icon" style={{ width: '28px', height: '28px' }}>
-            <X size={14} />
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+            <X size={16} strokeWidth={1.5} />
           </button>
         </div>
 
-        {/* Selected Item Info */}
-        <div style={{ padding: '12px 16px', fontSize: '12px', color: 'var(--nm-text-secondary)', background: 'var(--nm-bg)' }}>
-          Item: <strong style={{ color: 'var(--nm-text-primary)' }}>{itemTitle}</strong>
-        </div>
-
-        {/* Options List */}
-        <div style={{ padding: '0 16px 16px 16px', display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '300px', overflowY: 'auto', background: 'var(--nm-bg)' }}>
-          {options.map((opt) => {
-            const isSelected = selectedOption === opt.key;
-            return (
-              <label
-                key={opt.key}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '12px 16px',
-                  borderRadius: 'var(--nm-radius-md)',
-                  backgroundColor: 'var(--nm-bg)',
-                  boxShadow: isSelected 
-                    ? 'inset 3px 3px 6px var(--nm-shadow-dark), inset -3px -3px 6px var(--nm-shadow-light)'
-                    : '3px 3px 6px var(--nm-shadow-dark), -3px -3px 6px var(--nm-shadow-light)',
-                  border: isSelected ? '1.5px solid var(--nm-accent)' : '1px solid transparent',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: isSelected ? 'var(--nm-accent)' : 'var(--nm-text-primary)' }}>
-                    {opt.label}
-                  </span>
-                  <span style={{ fontSize: '10px', color: 'var(--nm-text-secondary)', marginTop: '2px' }}>
-                    {opt.sub}
-                  </span>
-                </div>
+        <div className="dialog-body" role="radiogroup" aria-label="When">
+          {options.map((opt) => (
+            <React.Fragment key={opt.key}>
+              <label className="option">
                 <input
                   type="radio"
-                  name="scheduleOption"
-                  checked={isSelected}
-                  onChange={() => setSelectedOption(opt.key)}
-                  style={{ accentColor: 'var(--nm-accent)', width: '16px', height: '16px' }}
+                  name="schedule"
+                  checked={selected === opt.key}
+                  onChange={() => setSelected(opt.key)}
                 />
+                <span className="option-label">{opt.label}</span>
+                {opt.key !== 'custom' && presetTimes[opt.key] && (
+                  <span className="option-when">{reminderLabel(presetTimes[opt.key]!)}</span>
+                )}
               </label>
-            );
-          })}
-
-          {selectedOption === 'custom' && (
-            <div className="animate-fade-in" style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ fontSize: '12px', color: 'var(--nm-text-primary)', fontWeight: 700 }}>Select Date & Time</label>
-              <input
-                type="datetime-local"
-                value={customDateTime}
-                min={minLocal}
-                onChange={(e) => setCustomDateTime(e.target.value)}
-                className="nm-input"
-              />
-            </div>
-          )}
+              {opt.key === 'custom' && selected === 'custom' && (
+                <div className="option-custom">
+                  <input
+                    type="datetime-local"
+                    className="input"
+                    aria-label="Date and time"
+                    value={customDateTime}
+                    min={toLocalInput(now + 60_000)}
+                    onChange={(e) => setCustomDateTime(e.target.value)}
+                  />
+                </div>
+              )}
+            </React.Fragment>
+          ))}
         </div>
 
-        {/* Footer Actions */}
-        <div
-          style={{
-            padding: '16px',
-            borderTop: '1px solid var(--nm-shadow-dark)',
-            display: 'flex',
-            justifyContent: 'flex-end',
-            gap: '12px',
-            background: 'var(--nm-bg)'
-          }}
-        >
-          <button
-            onClick={onClose}
-            className="nm-btn nm-btn-secondary"
-            style={{ padding: '6px 14px', fontSize: '12px' }}
-          >
-            Cancel
-          </button>
-          {error && (
-            <span role="alert" style={{ marginRight: 'auto', alignSelf: 'center', fontSize: '11px', color: 'var(--nm-danger)' }}>
-              {error}
-            </span>
+        <div className="dialog-foot">
+          {hasReminder && (
+            <button type="button" className="btn btn-quiet btn-danger" disabled={saving} onClick={() => save('never')}>
+              Remove reminder
+            </button>
           )}
+          {error ? <span role="alert" className="form-error spacer">{error}</span> : <span className="spacer" />}
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button
-            onClick={handleSave}
+            type="button"
+            className="btn btn-primary"
             disabled={saving || needsCustomDate}
-            className={`nm-btn ${selectedOption === 'never' ? 'nm-btn-secondary' : 'nm-btn-primary'}`}
-            style={{
-              padding: '6px 14px',
-              fontSize: '12px',
-              color: selectedOption === 'never' ? 'var(--nm-danger)' : undefined,
-              borderColor: selectedOption === 'never' ? 'var(--nm-danger)' : undefined
-            }}
+            onClick={() => save(selected)}
           >
-            {selectedOption === 'never' ? 'Clear Reminder' : 'Set Reminder'}
+            Set reminder
           </button>
         </div>
       </div>
