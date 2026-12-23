@@ -163,6 +163,45 @@ describe('commands', () => {
 
     expect(await run({ type: 'IMPORT_ITEMS', items: { not: 'a list' } })).toMatchObject({ ok: false });
   });
+
+  it('DISMISS keeps the item out of the queue, even when progress keeps arriving; REQUEUE brings it back', async () => {
+    const { run, tracker } = setup();
+    await run({ type: 'DISMISS_ITEM', id: item.id });
+    expect((await LearningStore.getById(item.id))?.status).toBe('dismissed');
+
+    await tracker.handleProgressUpdate(1, progress('s1', 10, 55), false);
+    const after = await LearningStore.getById(item.id);
+    expect(after?.status).toBe('dismissed');
+    expect(after?.completionPercent).toBe(55);
+
+    await run({ type: 'REQUEUE_ITEM', id: item.id });
+    expect((await LearningStore.getById(item.id))?.status).toBe('unfinished');
+    expect(await run({ type: 'DISMISS_ITEM', id: 'missing' })).toMatchObject({ ok: false });
+  });
+
+  it('RESTORE undoes a delete with the same id, progress and pending reminder', async () => {
+    const { run } = setup();
+    const snapshot = { ...item, status: 'snoozed' as const, scheduledTime: Date.now() + 3_600_000, lastRecoveredAt: 42 };
+    await LearningStore.replaceAll([snapshot]);
+    await run({ type: 'DELETE_ITEM', id: item.id });
+    expect(await LearningStore.getAll()).toHaveLength(0);
+
+    expect(await run({ type: 'RESTORE_ITEM', item: snapshot })).toMatchObject({ ok: true });
+    const all = await LearningStore.getAll();
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({
+      id: item.id,
+      completionPercent: 40,
+      status: 'snoozed',
+      scheduledTime: snapshot.scheduledTime,
+      lastRecoveredAt: 42
+    });
+
+    // Restoring twice never duplicates; junk is refused.
+    await run({ type: 'RESTORE_ITEM', item: snapshot });
+    expect(await LearningStore.getAll()).toHaveLength(1);
+    expect(await run({ type: 'RESTORE_ITEM', item: { url: 'javascript:1' } })).toMatchObject({ ok: false });
+  });
 });
 
 describe('sanitizeImportedItem', () => {

@@ -9,7 +9,7 @@ import { LearningObject } from '../types/learning-object';
 import { LearningStatus, LearningType, ScheduleOption, SourceType } from '../types/enums';
 import { LearningStore } from '../storage/learning-store';
 import { StatsStore, finishCategory } from '../storage/stats-store';
-import { AlarmManager } from './alarm-manager';
+import { AlarmManager, reminderAlarmName } from './alarm-manager';
 import { TabTracker } from './tab-tracker';
 import { buildResumeUrl, safeUrlId } from '../utils/resume';
 import { canonicalUrl } from '../utils/url';
@@ -20,6 +20,9 @@ export type Command =
   | { type: 'DELETE_ITEM'; id: string }
   | { type: 'SCHEDULE_REMINDER'; id: string; option: ScheduleOption; customTime?: number }
   | { type: 'SNOOZE_ITEM'; id: string; minutes: number }
+  | { type: 'DISMISS_ITEM'; id: string }
+  | { type: 'REQUEUE_ITEM'; id: string }
+  | { type: 'RESTORE_ITEM'; item: unknown }
   | { type: 'IMPORT_ITEMS'; items: unknown }
   | { type: 'CLEAR_ALL_ITEMS' };
 
@@ -85,6 +88,44 @@ async function run(cmd: Command, deps: CommandDeps): Promise<CommandResult> {
         chrome.notifications.clear(`notify_${cmd.id}`);
       }
       await LearningStore.delete(cmd.id);
+      return { ok: true };
+    }
+
+    case 'DISMISS_ITEM': {
+      // Out of the queue but kept in history; progress reports won't bring it back.
+      const item = await LearningStore.getById(cmd.id);
+      if (!item) return fail('That session no longer exists.');
+      await AlarmManager.clearAlarm(item.id);
+      await LearningStore.updateStatus(item.id, 'dismissed', undefined);
+      return { ok: true };
+    }
+
+    case 'REQUEUE_ITEM': {
+      const item = await LearningStore.getById(cmd.id);
+      if (!item) return fail('That session no longer exists.');
+      if (item.status === 'dismissed' || item.status === 'completed' || item.status === 'archived') {
+        await LearningStore.updateStatus(item.id, 'unfinished', undefined);
+      }
+      return { ok: true };
+    }
+
+    case 'RESTORE_ITEM': {
+      // Undo: put back a snapshot taken just before a delete or dismiss.
+      const clean = sanitizeImportedItem(cmd.item);
+      if (!clean) return fail('Nothing to restore.');
+      const raw = cmd.item as Record<string, unknown>;
+      const restored: LearningObject = {
+        ...clean,
+        id: typeof raw.id === 'string' && raw.id ? raw.id : clean.id,
+        ...(typeof raw.lastRecoveredAt === 'number' ? { lastRecoveredAt: raw.lastRecoveredAt } : {})
+      };
+      const others = (await LearningStore.getAll()).filter(
+        (i) => i.id !== restored.id && canonicalUrl(i.url) !== restored.url
+      );
+      await LearningStore.replaceAll([...others, restored].sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0)));
+      if (restored.status === 'snoozed' && restored.scheduledTime && typeof chrome !== 'undefined' && chrome.alarms) {
+        await chrome.alarms.create(reminderAlarmName(restored.id), { when: restored.scheduledTime });
+      }
       return { ok: true };
     }
 

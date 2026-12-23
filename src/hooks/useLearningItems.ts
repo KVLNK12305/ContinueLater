@@ -54,6 +54,24 @@ export function useLearningItems() {
     await refreshItems();
   }, [refreshItems]);
 
+  // Dismiss: out of the queue, still in history. Optimistic like delete.
+  const dismissItem = useCallback(async (id: string) => {
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, status: 'dismissed', scheduledTime: undefined } : i)));
+    const res = await sendCommand({ type: 'DISMISS_ITEM', id });
+    if (!res.ok) await refreshItems();
+  }, [refreshItems]);
+
+  const requeueItem = useCallback(async (id: string) => {
+    await sendCommand({ type: 'REQUEUE_ITEM', id });
+    await refreshItems();
+  }, [refreshItems]);
+
+  /** Undo: put back the item exactly as it was before a delete or dismiss. */
+  const restoreItem = useCallback(async (snapshot: LearningObject) => {
+    await sendCommand({ type: 'RESTORE_ITEM', item: snapshot });
+    await refreshItems();
+  }, [refreshItems]);
+
   const captureCurrentTab = useCallback(async (): Promise<boolean> => {
     if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
       const res = await chrome.runtime.sendMessage({ type: 'CAPTURE_CURRENT_TAB' }).catch(() => null);
@@ -70,6 +88,9 @@ export function useLearningItems() {
     resumeItem,
     deleteItem,
     markCompleted,
+    dismissItem,
+    requeueItem,
+    restoreItem,
     captureCurrentTab
   };
 }
