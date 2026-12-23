@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Type check
+        run: pnpm exec tsc --noEmit
+
+      - name: Tests
+        run: pnpm test
+
+      - name: Build Chrome
+        run: pnpm run build:chrome
+
+      - name: Build Firefox
+        run: pnpm run build:firefox
+
+      # Not yet verified against this codebase; make it blocking once it passes.
+      - name: Lint Firefox package
+        continue-on-error: true
+        run: pnpm dlx addons-linter dist/

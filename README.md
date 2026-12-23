@@ -21,7 +21,7 @@ Traditional bookmarks and "read later" queues only save a URL — you lose conte
 
 ### Features
 
-- **Exact-Point Resume**: Remembers YouTube timestamps, article scroll percentages, Google Docs scroll position, and PDF.js page numbers, with a non-intrusive in-page Resume HUD.
+- **Exact-Point Resume**: Remembers YouTube timestamps, article scroll percentages, and Google Docs scroll position, with a non-intrusive in-page Resume HUD. PDF page numbers are tracked in PDF.js viewers hosted on websites (browsers' built-in PDF viewers don't allow extensions).
 - **Scoped Platform Capture + Opt-In Everywhere**: Runs automatically only on curated learning sites (`YouTube`, `GitHub`, `Substack`, `Medium`, `Dev.to`, `Hashnode`, `Wikipedia`, `Google Docs`). Save any other page manually with one click (`Save Tab`) or opt in to site-wide capture from Settings.
 - **Focus Planner & Stacks**: Filter your queue by how much time you have (`< 15 min`, `15–30 min`, `30+ min`), browse grouped source stacks, or copy a Notion/Obsidian-ready Markdown digest.
 - **Zero-Backend Reminders & Calendar**: Schedule browser notifications (`Tomorrow`, `After Lunch`, `This Evening`, custom time) or export sessions to Google Calendar / `mailto:` with zero API keys.
@@ -33,7 +33,7 @@ Traditional bookmarks and "read later" queues only save a URL — you lose conte
 ### Privacy & Local-First
 
 - **100% Local Storage**: Sessions, settings, and stats stay in `chrome.storage.local` and `chrome.storage.session`.
-- **Zero External Requests**: No trackers, no analytics, no accounts, no remote Google Fonts or remote favicon lookups leaking your URLs.
+- **No Tracking**: No analytics, no accounts, no remote fonts, and no third-party favicon services. The only network requests the UI makes are thumbnails and icons loaded from the sites you saved (e.g. `img.youtube.com`, `opengraph.githubassets.com`).
 - **Minimal Permissions by Default**: Uses scoped site matching plus `activeTab` + optional host permissions.
 
 ---
@@ -85,12 +85,15 @@ npm run package        # Build & zip both Chrome and Firefox packages
 src/
 ├── background/                    # Service worker, alarms & notifications
 │   ├── service-worker.ts
+│   ├── commands.ts                # All item/stat changes requested by the UI
 │   ├── tab-tracker.ts
 │   ├── alarm-manager.ts
 │   └── notification-manager.ts
 ├── content/                       # Content scripts for tracking progress
 │   ├── content-script.ts
-│   ├── observer.ts
+│   ├── observer.ts                # Scroll, video, idle and active-time tracking
+│   ├── navigation.ts              # SPA navigation detection
+│   ├── snapshot.ts
 │   └── detector.ts
 ├── parsers/                       # Platform-specific metadata extractors
 │   ├── youtube.ts
@@ -104,12 +107,16 @@ src/
 ├── storage/                       # Chrome local storage handlers
 │   ├── learning-store.ts
 │   ├── settings-store.ts
-│   └── stats-store.ts
+│   ├── stats-store.ts
+│   └── migration.ts
 ├── popup/                         # React UI dashboard
 │   ├── pages/                     # Dashboard, Timeline, Insights, Settings
 │   └── App.tsx
-└── components/                    # Reusable UI elements (cards, rings, modals)
+├── components/                    # Reusable UI elements (cards, rings, modals)
+└── utils/                         # URL canonicalization, resume links, levels, badges
 ```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how tracking, storage and progression work.
 
 ---
 
