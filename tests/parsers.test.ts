@@ -60,3 +60,38 @@ describe('Parser System & Registry', () => {
     expect(result.estimatedRemainingMinutes).toBe(30);
   });
 });
+
+describe('Medium story detection', () => {
+  it('matches stories but not feeds, tags, search or bare profiles', () => {
+    expect(getParserForUrl('https://medium.com/@user/article-slug-a1b2c3d4e5f6').name).toBe('medium');
+    expect(getParserForUrl('https://medium.com/better-programming/some-story-123abc').name).toBe('medium');
+    expect(getParserForUrl('https://someone.medium.com/some-story-123abc').name).toBe('medium');
+    for (const url of [
+      'https://medium.com/',
+      'https://medium.com/tag/rust',
+      'https://medium.com/search?q=raft',
+      'https://medium.com/me/stories',
+      'https://medium.com/@user',
+      'https://someone.medium.com/',
+      'https://someone.medium.com/about'
+    ]) {
+      expect(getParserForUrl(url).name).not.toBe('medium');
+    }
+  });
+});
+
+describe('Medium custom-domain detection', () => {
+  it('uses the Medium meta tag only for story paths', () => {
+    const meta = document.createElement('meta');
+    meta.setAttribute('property', 'al:ios:app_name');
+    meta.setAttribute('content', 'Medium');
+    document.head.appendChild(meta);
+    try {
+      expect(getParserForUrl('https://blog.example.com/my-story-abc123').name).toBe('medium');
+      expect(getParserForUrl('https://blog.example.com/').name).not.toBe('medium');
+      expect(getParserForUrl('https://medium.com/').name).not.toBe('medium');
+    } finally {
+      meta.remove();
+    }
+  });
+});

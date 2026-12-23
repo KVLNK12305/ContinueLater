@@ -41,7 +41,7 @@ export const YoutubeParser: LearningSource = {
       thumbnail,
       type: 'watching',
       source: 'youtube',
-      favicon: 'https://www.youtube.com/s/desktop/f5d1796d/img/favicon.ico',
+      favicon: 'https://www.youtube.com/favicon.ico',
       tags: ['Video', channel, 'YouTube'].filter(Boolean),
       resumePoint: {
         timestamp: Math.floor(currentTime)

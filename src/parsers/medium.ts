@@ -5,9 +5,12 @@ export const MediumParser: LearningSource = {
   urlPatterns: [/^https:\/\/(www\.)?medium\.com\//, /^https:\/\/[a-zA-Z0-9-]+\.medium\.com\//],
 
   detect(url: string): boolean {
+    if (this.urlPatterns.some((pattern) => pattern.test(url))) return isMediumStoryPath(url);
+    // Publications on their own domain identify themselves with Medium's app meta tag.
     return (
-      this.urlPatterns.some((pattern) => pattern.test(url)) ||
-      (typeof document !== 'undefined' && document.querySelector('meta[property="al:ios:app_name"][content="Medium"]') !== null)
+      typeof document !== 'undefined' &&
+      document.querySelector('meta[property="al:ios:app_name"][content="Medium"]') !== null &&
+      isMediumStoryPath(url)
     );
   },
 
@@ -59,3 +62,23 @@ export const MediumParser: LearningSource = {
     return 95;
   }
 };
+
+// Feeds, tag pages, search, settings and bare profiles are not stories.
+const NON_STORY_SECTIONS = new Set(['', 'tag', 'tags', 'topics', 'me', 'search', 'm', 'plans', 'membership', 'about', 'creators', 'followers', 'following', 'lists', 'list']);
+
+function isMediumStoryPath(url: string): boolean {
+  try {
+    const { hostname, pathname } = new URL(url);
+    const parts = pathname.split('/').filter(Boolean);
+    if (parts.length === 0 || NON_STORY_SECTIONS.has(parts[0].toLowerCase())) return false;
+    // On medium.com itself the first segment is the author or publication.
+    const isRootDomain = /^(www\.)?medium\.com$/i.test(hostname);
+    // medium.com/@user/story or medium.com/publication/story; user.medium.com/story
+    const minSegments = isRootDomain ? 2 : 1;
+    if (parts.length < minSegments) return false;
+    const last = parts[parts.length - 1].toLowerCase();
+    return !NON_STORY_SECTIONS.has(last) && last !== 'about' && last !== 'archive';
+  } catch {
+    return false;
+  }
+}
